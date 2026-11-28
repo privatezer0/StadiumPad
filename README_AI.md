@@ -1,3 +1,20 @@
+## Bar sliders and editor handoff — November28,2026
+
+112Swift tests,815Java parity checks and8transaction loopbacks pass. Signed iPad,
+Catalyst andAndroid builds pass; updated Mac/iPad/Android apps installed in place.
+Actual Mac modal and official-process handoff message verified through CUA, using
+a local test address so no pedal request was made; blank address restored via UI.
+iPad is locked: install succeeded but launch/physical gestures were not qualified.
+Studio audio, tones, saved presets and libraries unchanged. No new TestFlight upload.
+
+
+Apple62 / Android1.3.5(15): model sliders are thick24pt filled bars without circular
+handles. Existing44–48pt hit areas and rotary view retained. Mac Catalyst detects
+Helix Stadium locally and releases its session for the official editor. Unexpected
+connection loss stops reconnect loops and shows an explanation with OK to reconnect.
+A generic failure says another editor *may* be using Stadium; remote Mac applications
+cannot be detected by a Pi/tablet. Interrupted edits are discarded, never replayed.
+
 ## Draggable model controls — November 28, 2026
 
 iPad/Mac1.2.1(61), Android1.3.4(14): model parameter panels offer a remembered

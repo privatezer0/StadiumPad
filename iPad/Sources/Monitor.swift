@@ -5,6 +5,21 @@ import StadiumProtocol
 import StadiumNetwork
 
 @MainActor final class StadiumMonitor:ObservableObject {
+    private var reconnectAfterNotice:(()->Void)?
+    func acknowledgeError(){errorText=nil;let retry=reconnectAfterNotice;reconnectAfterNotice=nil;retry?()}
+    func watchOfficialEditor()async {
+        while !Task.isCancelled {
+            if (connected || connecting),OfficialEditor.running(){interruptForEditor()}
+            do{try await Task.sleep(for:.milliseconds(500))}catch{return}
+        }
+    }
+    private func interruptForEditor(_ detail:String?=nil){
+        let host=currentHost,port=currentPort,route=connectionRoute,pair=activeBridgePair
+        stop(reason:"editor handoff")
+        reconnectAfterNotice={ [weak self] in self?.connect(host:host,port:port,route:route,bridgePair:pair) }
+        status=detail ?? "Helix Stadium is open. StadiumPad released the pedal for the official editor."
+        errorText=status+"\nClose Helix Stadium, then tap OK to reconnect. Interrupted edits will not be resent."
+    }
     @Published var connectionID=UUID()
     @Published private(set) var bridgeConnection:PedalBridgeConnection?
     var bridgeMatrixAvailable:Bool {connected && bridgeConnection?.matrixAvailable==true}
@@ -124,6 +139,7 @@ import StadiumNetwork
     func connect(host:String,port:UInt16=2001,route:StadiumConnectionRoute = .automatic,interface:NWInterface?=nil,bridgePair:PedalBridgePair?=nil) {
         guard !busy else{return}
         stop(reason:"new connection");activeBridgePair=bridgePair;connectionRoute=route;connectionID=UUID();currentHost=host;currentPort=port;snapshot=nil;presets=[];presetFolders=[];factoryPresets=[];libraryEntries=[:];stompProperties=[:];commandProperties=[:];globalEQ=nil;lastCopy=nil;lastAction=nil
+        if OfficialEditor.running(){interruptForEditor();return}
         let token=UUID();generation=token
         lastEvent=nil;let current=StadiumSession();session=current;connecting=true;status="Connecting…"
         let previousDisconnect=disconnectTask
@@ -311,7 +327,7 @@ import StadiumNetwork
         activeBridgePair=nil;bridgeResumePair=nil
         eqCommitTask?.cancel();eqCommitTask=nil
         generation=UUID();matrixWriting=false;editorBusy=false;refreshTask?.cancel();refreshTask=nil;pendingFocus=nil;focusedBlock=nil;focusedPresetID=nil;worker?.cancel();worker=nil;subscriber?.cancel();subscriber=nil
-        let closeTuner=tunerRequested;tunerRequested=false
+        let closeTuner=reason != "editor handoff" && tunerRequested;tunerRequested=false
         let old=session;let previous=disconnectTask
         disconnectTask=Task {await previous?.value;await oldMatrixLease?.close();if let old {if closeTuner {try? await old.setTuner(false)};await old.disconnect()}}
         session=nil;bridgeConnection=nil;connected=false;connecting=false;status="Disconnected. Last received values remain visible.";report()
@@ -575,20 +591,9 @@ import StadiumNetwork
     }
     #endif
     private func fail(_ error:Error) {
-        let requestedRoute=connectionRoute
-        let pair=activeBridgePair?.bluetooth==true ? activeBridgePair:nil
-        stop(reason:"transport failure");status=error.localizedDescription;report()
-        guard let pair else{return}
-        activeBridgePair=pair
-        guard UIApplication.shared.applicationState == .active else{bridgeResumePair=pair;return}
-        reconnectingBridge=true;let token=generation
-        status="PedalBridge disconnected. Reconnecting…";report()
-        bridgeReconnectTask=Task {
-            do {try await Task.sleep(for:.seconds(2));try Task.checkCancellation()}catch{return}
-            guard generation==token else{return}
-            bridgeReconnectTask=nil
-            connect(host:pair.host,route:requestedRoute,bridgePair:pair)
-        }
+        guard !(error is CancellationError) else{return}
+        interruptForEditor("The Stadium connection ended. "+error.localizedDescription+" Another editor may be using the pedal.")
+        report()
     }
     private func report() {
         guard ProcessInfo.processInfo.environment["STADIUM_VERIFY"]=="1" else{return}

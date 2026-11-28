@@ -1,3 +1,11 @@
+## Latest control update — Apple62 / Android1.3.5
+
+Sliders use thick filled bars without circular handles. Mac StadiumPad yields to
+Helix Stadium when it is open locally. Unexpected connection loss displays an
+explanation; close the official editor, then tap **OK** to reconnect with fresh
+state. Interrupted edits never replay. A generic connection loss does not prove
+that another editor is open on a different computer.
+
 ## Mac host and Android refresh — November27,2026
 
 The new Mac Catalyst target (macOS15+, Apple silicon build) compiles the same SwiftUI/editor/transport sources as

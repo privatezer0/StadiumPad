@@ -18,6 +18,7 @@ import UIKit
             }
         }.environmentObject(monitor).environmentObject(discovery).preferredColorScheme(.dark)
             .onAppear{UIApplication.shared.isIdleTimerDisabled=true}
+            .task{await monitor.watchOfficialEditor()}
             .onChange(of:phase){_,value in
                 if value == .background {UIApplication.shared.isIdleTimerDisabled=false;discovery.stop();monitor.pauseForBackground()}
                 else if value == .active {UIApplication.shared.isIdleTimerDisabled=true;monitor.resumeFromBackground()}
@@ -160,7 +161,7 @@ struct StadiumView:View {
             Button("Cancel",role:.cancel){}
             Button("Save Copy"){Task {await monitor.copy(name:copyName,expectedID:copySourceID);libraryRevision+=1;chooseInitialBlock()}}
         } message:{Text("Creates a verified copy in an empty User location and opens it.")}
-        .alert("StadiumPad",isPresented:Binding(get:{monitor.errorText != nil},set:{if !$0 {monitor.errorText=nil}})) {Button("OK"){monitor.errorText=nil}} message:{Text(monitor.errorText ?? "")}
+        .alert("StadiumPad",isPresented:Binding(get:{monitor.errorText != nil},set:{if !$0 {monitor.errorText=nil}})) {Button("OK"){monitor.acknowledgeError()}} message:{Text(monitor.errorText ?? "")}
     }
     var body:some View {
         presentationCanvas
