@@ -1,3 +1,14 @@
+## Actual iPad gesture qualification — November 28, 2026
+
+The owner enabled XCTest using the iPad passcode prompt; the actual native local
+knob/bar gesture test passes. Signed normal owner Release62 restored/launched;
+connection/view preferences preserved. Owner installer identity corrected and both
+mirrors fully verified; public TestFlight62 identity was already correct. An extra
+generic-identity app remains intact pending a complete backup. Physical official
+editor takeover/OK reconnect remains **unqualified**: Mac helper Stadium unavailable,
+empty discovery, test failed at initial connection before takeover. QC native
+controls and actual Cortex Control handoff remain pending. See docs/MODEL_CONTROLS.md.
+
 ## Bar sliders and editor handoff — November28,2026
 
 112Swift tests,815Java parity checks and8transaction loopbacks pass. Signed iPad,

@@ -197,6 +197,7 @@ struct StadiumView:View {
     @MainActor private func startEditor()async {
             guard !preview else{return}
             #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--verify-official-handoff") {await verifyOfficialEditorHandoff(monitor);return}
             if ProcessInfo.processInfo.arguments.contains("--connect-pedalbridge") {
                 let file=FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0].appendingPathComponent("pedalbridge-pair-private.txt")
                 do {let link=try String(contentsOf:file,encoding:.utf8);try bridgeSettings.configure(link);try FileManager.default.removeItem(at:file);connectionRoute = .bridge}catch{monitor.errorText="Could not load the private PedalBridge test pairing.";return}
