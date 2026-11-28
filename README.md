@@ -1,6 +1,6 @@
 ## Latest control update — Apple62 / Android1.3.5
 
-Sliders use thick filled bars without circular handles. Mac StadiumPad yields to
+Sliders use thick filled bars without circular handles, with the Knobs/Sliders toggle in the upper-right of the control panel. Mac StadiumPad yields to
 Helix Stadium when it is open locally. Unexpected connection loss displays an
 explanation; close the official editor, then tap **OK** to reconnect with fresh
 state. Interrupted edits never replay. A generic connection loss does not prove

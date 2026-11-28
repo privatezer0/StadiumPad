@@ -2,7 +2,7 @@
 
 Choose Knobs or Sliders in the selected model panel. The choice is remembered.
 In knob view, drag up/right to increase and down/left to decrease. The knob and
-value follow your finger immediately. In slider view, 24pt filled bar tracks and larger
+value follow your finger immediately. In slider view, 18pt filled bar tracks and larger
 handles provide a generous touch area. Named choices and switches keep their
 normal controls. Hype stays pinned in the model header.
 

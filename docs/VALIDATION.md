@@ -8,7 +8,7 @@ iPad is locked: install succeeded but launch/physical gestures were not qualifie
 Studio audio, tones, saved presets and libraries unchanged. No new TestFlight upload.
 
 
-Apple62 / Android1.3.5(15): model sliders are thick24pt filled bars without circular
+Apple62 / Android1.3.5(15): model sliders are thick18pt filled bars without circular
 handles. Existing44–48pt hit areas and rotary view retained. Mac Catalyst detects
 Helix Stadium locally and releases its session for the official editor. Unexpected
 connection loss stops reconnect loops and shows an explanation with OK to reconnect.

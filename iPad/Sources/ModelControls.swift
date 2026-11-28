@@ -50,8 +50,8 @@ struct ModelSlider:View {
         GeometryReader {g in
             let travel=max(1,g.size.width)
             ZStack(alignment:.leading) {
-                RoundedRectangle(cornerRadius:3).fill(.white.opacity(0.2)).frame(height:24)
-                RoundedRectangle(cornerRadius:3).fill(.tint).frame(width:travel*fraction,height:24)
+                RoundedRectangle(cornerRadius:3).fill(.white.opacity(0.2)).frame(height:18)
+                RoundedRectangle(cornerRadius:3).fill(.tint).frame(width:travel*fraction,height:18)
             }.frame(maxHeight:.infinity).contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance:0).updating($active){_,v,_ in v=true}.onChanged {g in
                 guard enabled else{return};tracking=true;editing(true);set(range.lowerBound+max(0,min(1,g.location.x/travel))*(range.upperBound-range.lowerBound))
