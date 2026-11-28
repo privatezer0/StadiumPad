@@ -11,7 +11,7 @@ import UIKit
         Group {
             if ProcessInfo.processInfo.arguments.contains("--desktop-preview") {StadiumView(preview:true)}else {
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--optimistic-controls-harness") {OptimisticControlsHarness()}else if ProcessInfo.processInfo.arguments.contains("--preset-folder-harness") {PresetFolderHarness()}else if ProcessInfo.processInfo.arguments.contains("--matrix-scroll-harness") {MatrixScrollHarness()}else{StadiumView()}
+            if ProcessInfo.processInfo.arguments.contains("--model-controls-harness") {ModelControlsHarness()}else if ProcessInfo.processInfo.arguments.contains("--optimistic-controls-harness") {OptimisticControlsHarness()}else if ProcessInfo.processInfo.arguments.contains("--preset-folder-harness") {PresetFolderHarness()}else if ProcessInfo.processInfo.arguments.contains("--matrix-scroll-harness") {MatrixScrollHarness()}else{StadiumView()}
             #else
             StadiumView()
             #endif

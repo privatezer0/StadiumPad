@@ -1,3 +1,23 @@
+## Draggable model controls — November 28, 2026
+
+iPad/Mac1.2.1(61), Android1.3.4(14): model parameter panels offer a remembered
+Knobs/Sliders choice. Rotary drag uses up/right to increase, down/left to decrease;
+sliders have thicker tracks/larger handles and44–48pt hit areas. Native switches
+and choices remain discrete. Hype stays pinned. Local drafts are canceled on
+interrupted gestures; confirmed edits retain existing native context, metadata
+validation, intent coalescing and no-replay checks. See docs/MODEL_CONTROLS.md.
+
+112Swift tests,815Java parity checks and8transaction loopbacks pass. Signed Apple
+and Android builds pass; physical Android knob/slider view switching inspected
+without live tone writes. Apple physical control gestures remain unqualified: XCTest timed out enabling
+automation before the new local-only harness test could execute.
+No preset save/recall, global/studio audio/default/gain or helper service changes.
+
+Signed release61 restored/launched on iPad after the automation initialization
+failure; normal AndroidQCPad6 remains open. Mac61 and both Android updates installed
+in place. Six current QCPad/StadiumPad installers verified in both owner mirrors.
+No new TestFlight submission; existing QCPad39 status is separate.
+
 ## Public downloads and platform delivery
 
 The repository is now public. See [platform delivery receipts](docs/PLATFORM_DELIVERY.md)
