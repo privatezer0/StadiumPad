@@ -1,4 +1,19 @@
-# Current verification — November 23, 2026
+# Current verification — November 28, 2026
+
+**StadiumPad1.2.1(62), Waiting for Review.** Latest feature source df47853 archived
+with the existing public App Store identity, uploaded successfully and processed.
+Assigned to existing StadiumPad Public Beta and StadiumPad Internal groups; external
+beta review submitted and Waiting for Review visibly confirmed in App Store Connect.
+Automatic tester notifications OFF; no new testers/invitations or public links,
+no older builds expired/removed. Approval or tester download availability is not claimed.
+
+Includes direct/Full PedalBridge/Hybrid connections, USB-backed Matrix, current
+editor controls and top-right Knobs/Sliders with18pt bar sliders, plus official
+Mac editor priority and manual reconnect explanation. Existing hardware qualification
+limits remain in docs/VALIDATION.md. No pedal/studio-audio/settings writes during
+this distribution task; existing development installations and mirrors retained.
+
+# Historical verification — November 23, 2026
 
 App Store Connect shows **StadiumPad1.0.0(49) Approved**, assigned to StadiumPad Public Beta. Source main `447439e` matches the latest submitted build; the checkout is clean and matches GitHub. No newer feature build is missing from TestFlight. No duplicate upload, new review submission, tester notifications or invitations were sent in this check. A compatible-device public download was not performed.
 

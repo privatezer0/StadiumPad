@@ -5,7 +5,7 @@ Catalyst andAndroid builds pass; updated Mac/iPad/Android apps installed in plac
 Actual Mac modal and official-process handoff message verified through CUA, using
 a local test address so no pedal request was made; blank address restored via UI.
 iPad is locked: install succeeded but launch/physical gestures were not qualified.
-Studio audio, tones, saved presets and libraries unchanged. No new TestFlight upload.
+Studio audio, tones, saved presets and libraries unchanged. Public build62 is now uploaded/processed/submitted, Waiting for Review; see docs/TESTFLIGHT.md.
 
 
 Apple62 / Android1.3.5(15): model sliders are thick18pt filled bars without circular
