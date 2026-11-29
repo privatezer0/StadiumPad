@@ -889,3 +889,13 @@ after diagnostics; raw reports/backups are private and excluded from Git.
 StadiumPad64 was uploaded and processed in App Store Connect, assigned to the
 existing internal group only. External submission is unavailable while62 awaits
 Beta App Review. No public beta invitation was sent.
+
+Owner delivery follow-up: the normal full iPad64 development IPA was packaged from
+its validated signed Release app, copied to both owner installer mirrors and read
+back completely (SHA256 `9ca594c4d1a482b764321541cf6323b731ad153295532e1f39b7c9d1b2761abd`).
+Inventory/checksum entries were corrected from stale62; old63 copies retained in
+private rollback storage. Android17 mirror APKs match the signed build exactly
+(SHA256 `cfd045c4914f36cb0d573e48a94fb589b740ca6570aa78ee94d5dff926efe041`);
+stale16 inventory entries corrected. Unrelated installers preserved. These are
+owner development packages, not a claim of full beta readiness or notarized Mac
+qualification. Private IPAs/build outputs are excluded from GitHub.
