@@ -1,3 +1,15 @@
+## Generic editor recovery — Apple66, November28,2026
+
+Mac/iPad editor-conflict recovery now says to close any other editors on this
+system or other devices connected to the pedal, then tap OK to reconnect.
+No vendor editor name appears in that notice. Legacy helper wording is still
+recognized internally; the helper now publishes its own explicit status flag.
+116 Swift tests and signed Release builds for Mac Catalyst/iPad pass. Both apps
+installed. Mac startup actually showed USB-first absent-cable choices correctly.
+Physical Stadium USB/handoff tests and Mac network permission remain open; these
+build checks do not close those beta acceptance gates. No preset/settings writes
+were performed for this wording change, and no new TestFlight upload occurred.
+
 ## Automatic USB priority and beta acceptance checklist
 
 Apple65/Android1.3.8(18) check for a physical Stadium USB connection first in

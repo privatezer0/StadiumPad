@@ -18,8 +18,8 @@ import StadiumNetwork
         let host=currentHost,port=currentPort,route=connectionRoute,pair=activeBridgePair
         stop(reason:"editor handoff")
         reconnectAfterNotice={ [weak self] in self?.connect(host:host,port:port,route:route,bridgePair:pair) }
-        status=detail ?? "Helix Stadium is open. StadiumPad released the pedal for the official editor."
-        errorText=status+"\nClose Helix Stadium, then tap OK to reconnect. Interrupted edits will not be resent."
+        status=detail ?? "StadiumPad released the pedal for another editor."
+        errorText=StadiumConnectionHelp.editorConflict
     }
     @Published var connectionID=UUID()
     @Published private(set) var bridgeConnection:PedalBridgeConnection?
@@ -601,7 +601,7 @@ import StadiumNetwork
     #endif
     private func fail(_ error:Error) {
         guard !(error is CancellationError) else{return}
-        if error.localizedDescription.localizedCaseInsensitiveContains("Helix Stadium is open") {
+        if error.localizedDescription.localizedCaseInsensitiveContains("Helix Stadium is open") || error.localizedDescription.localizedCaseInsensitiveContains("Another editor is using Stadium") {
             interruptForEditor();report();return
         }
         let host=currentHost,port=currentPort,route=connectionRoute,pair=activeBridgePair

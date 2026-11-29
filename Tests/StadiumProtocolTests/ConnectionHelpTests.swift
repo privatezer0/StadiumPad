@@ -1,6 +1,14 @@
 import XCTest
 @testable import StadiumProtocol
 final class ConnectionHelpTests:XCTestCase {
+    func testEditorConflictIsGenericAndActionable() {
+        let message=StadiumConnectionHelp.editorConflict
+        XCTAssertTrue(message.contains("Close any other editors on this system or other devices"))
+        XCTAssertTrue(message.contains("tap OK to reconnect"))
+        XCTAssertTrue(message.contains("Interrupted edits will not be resent"))
+        XCTAssertFalse(message.contains("Helix Stadium"))
+        XCTAssertFalse(message.contains("Cortex Control"))
+    }
     func testLocalNetworkDenialDoesNotBlameThePedal() {
         let message=StadiumConnectionHelp.message(for:.wifi,localNetworkBlocked:true)
         XCTAssertTrue(message.contains("Privacy & Security → Local Network"))

@@ -3,6 +3,7 @@ import Foundation
 /// Recovery instructions for an interrupted transport; never expose raw addresses
 /// or claim another editor is running unless its presence was actually confirmed.
 public enum StadiumConnectionHelp {
+    public static let editorConflict="Another editor is using Stadium. Close any other editors on this system or other devices connected to the pedal, then tap OK to reconnect. Interrupted edits will not be resent."
     public static func message(for route:StadiumConnectionRoute,localNetworkBlocked:Bool=false)->String {
         if localNetworkBlocked {
             return "StadiumPad is blocked from accessing your local network.\n\nOn iPad, open Settings → Privacy & Security → Local Network and allow StadiumPad. On Mac, use System Settings → Privacy & Security → Local Network.\n\nIf StadiumPad is not listed, close and reopen the app and try again. This permission must be available before network editing can connect.\n\nTap OK to reconnect, or choose Connection settings. Interrupted changes will not be sent again."
