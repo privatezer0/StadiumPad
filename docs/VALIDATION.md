@@ -1,3 +1,26 @@
+## Additional native Mac USB Matrix/EQ qualification — November28,2026
+
+Using a fourth newly allocated spare and the unique USB Stadium MIDI endpoint,
+all three Matrix Home outputs passed pan-left/Center, Mute on/off and Solo on/off
+with the release packet. Each command required the real device live receipt and
+verified unrelated Matrix controls/output masters. Complete original Matrix state
+was restored. Volume CC was skipped because the starting dB values have no verified
+exact inverse MIDI mapping; restoring an approximation would alter owner settings.
+
+The first quarter-inch Mid gain EQ test received acknowledgement but failed the
+five-second device-owned snapshot confirmation. It stopped without replaying the
+edit. A distinct absolute-baseline recovery restored the starting EQ; independent
+fresh reads then confirmed byte-identical original tone, original location/scene/
+clean state, untouched saved source bytes, all existing preset references, and
+unchanged complete EQ/Matrix settings. USB EQ persistence remains **unqualified**;
+this confirms the previously documented limit rather than resolving it. No other
+EQ output write was attempted. No original saved preset was overwritten.
+
+This qualifies the native transaction/MIDI path, not every Matrix strip, physical
+iPad direct gestures or long-duration operation. Full Release68 remains installed
+and its installer hashes are unchanged. Remaining EQ investigation is read-only
+until a bounded trace and a specific protocol difference justify another spare test.
+
 ## Network-denial classification — Apple67, November28,2026
 
 WireSocket observes denied paths directly and preserves that diagnosis through
