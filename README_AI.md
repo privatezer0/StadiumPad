@@ -1,3 +1,19 @@
+## Android connection clarity — November28,2026
+
+Android1.3.6(16): visible Wi-Fi, USB/cable, Full PedalBridge, Hybrid and Automatic
+direct buttons replace the hidden mode dropdown. Route descriptions explain the
+paths, helper modes hide direct address fields, and explicit selections persist.
+Connection failures show plain-language power/network/cable/Bluetooth checks,
+including restarting Stadium if its Wi-Fi has stopped responding. Connection
+settings and Close allow leaving a failed retry; raw socket/IP errors no longer
+fill the main dialog/footer. Only confirmed editor-open messages claim takeover.
+
+Pure recovery-message checks,815Java parity checks and8loopback transactions pass.
+Actual TCL installed in place using its original signer, prefs retained; new
+plain-language failure inspected and Full PedalBridge→Pi→Stadium USB connection
+observed with live preset/model controls. No pedal reset or helper restart. QCPad
+continues separately on iPad direct USB; its native editing qualification is pending.
+
 ## Actual iPad gesture qualification — November 28, 2026
 
 The owner enabled XCTest using the iPad passcode prompt; the actual native local

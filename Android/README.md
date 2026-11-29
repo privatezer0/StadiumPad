@@ -1,3 +1,23 @@
+## Connection choices and recovery —1.3.6(16)
+
+Open the top-right connection indicator. All connection choices are visible:
+Wi-Fi, USB/cable, Full PedalBridge, Hybrid PedalBridge, and Automatic direct.
+The selected choice is remembered. Full PedalBridge uses the selected helper over
+Bluetooth; Hybrid combines direct Stadium Wi-Fi with a USB-connected helper for
+Matrix, falling back to full helper control when needed. Automatic direct does
+not mean automatic PedalBridge selection.
+
+When a connection fails, the app explains what to check. If Stadium has stopped
+responding on Wi-Fi, restart the pedal and reconnect. Connection settings lets
+you switch methods without retrying the same broken address. A network failure
+alone does not establish that an official editor is open. Unconfirmed edits are
+never replayed.
+
+For an update, set `STADIUMPAD_ANDROID_KEYSTORE` to the existing application's
+signing key and verify its certificate against the installed APK before installing.
+Do not uninstall or clear data to work around a signing mismatch. Build tools,
+keystores, personal device addresses and local qualification logs stay outside Git.
+
 ## Android1.3.3 physical Bluetooth checks
 
 Actual TCL tablet read the saved Mac helper's Wi-Fi Stadium and, in a separate
