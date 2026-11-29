@@ -1,3 +1,18 @@
+## Network-denial classification — Apple67, November28,2026
+
+WireSocket observes denied paths directly and preserves that diagnosis through
+failed/timeout callbacks; explicit DNS policy denial is also classified even if
+no currentPath is exposed.119 Swift tests pass, including denial and ordinary
+offline/DNS cases. Signed Mac/iPad Release67 builds pass and are installed.
+
+Actual Mac retry still displays the general network-unreachable message while
+OS logs show Local network prohibited. Thus the current OS failure is NOT yet
+fully classified by these public callbacks; this remains an open acceptance item,
+not a claimed live fix. The already-open macOS admin approval is still pending.
+Do not tell the owner the pedal is proven offline: helper connectivity is healthy.
+No native pedal writes occurred in these connection tests. New builds preserve
+all existing features and do not change studio audio/network settings.
+
 ## Generic editor recovery — Apple66, November28,2026
 
 Mac/iPad editor-conflict recovery now says to close any other editors on this

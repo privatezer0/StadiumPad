@@ -32,6 +32,13 @@ public final class TraceRecorder:@unchecked Sendable {
     deinit {try? handle.close()}
 }
 actor WireSocket {
+    static func connectionFailure(_ error:NWError,pathDenied:Bool)->Error {
+        // dns_sd.h: kDNSServiceErr_PolicyDenied. A denied .local lookup may
+        // fail before NWConnection exposes a currentPath on Mac Catalyst.
+        if pathDenied {return ProtocolError.localNetworkDenied}
+        if case .dns(-65570)=error {return ProtocolError.localNetworkDenied}
+        return error
+    }
     let connection:NWConnection?;private let bluetoothPair:PedalBridgePair?;private var bluetoothStream:BluetoothEditorStream?;let channel:Int;let trace:TraceRecorder?;let queue=DispatchQueue(label:"stadium.wire",qos:.userInitiated)
     var decoder=FrameDecoder()
     private var pending=Data()
@@ -73,11 +80,24 @@ actor WireSocket {
         }
         guard let c=connection else{throw ProtocolError.closed};let gate=Gate<Void>()
         try await withCheckedThrowingContinuation {(continuation:CheckedContinuation<Void,Error>) in
+            // The path may arrive after the waiting-state callback on Catalyst.
+            // Observe it directly so a privacy denial is not reported as a pedal fault.
+            c.pathUpdateHandler={path in
+                if path.unsatisfiedReason == .localNetworkDenied {
+                    gate.finish{c.cancel();continuation.resume(throwing:ProtocolError.localNetworkDenied)}
+                }
+            }
             c.stateUpdateHandler={state in
-                switch state {case .ready:gate.finish{continuation.resume()};case .failed(let e):gate.finish{continuation.resume(throwing:e)};case .waiting where c.currentPath?.unsatisfiedReason == .localNetworkDenied:gate.finish{c.cancel();continuation.resume(throwing:ProtocolError.localNetworkDenied)};case .cancelled:gate.finish{continuation.resume(throwing:ProtocolError.closed)};default:break}
+                switch state {
+                case .ready:gate.finish{continuation.resume()}
+                case .failed(let error):gate.finish{continuation.resume(throwing:Self.connectionFailure(error,pathDenied:c.currentPath?.unsatisfiedReason == .localNetworkDenied))}
+                case .waiting where c.currentPath?.unsatisfiedReason == .localNetworkDenied:gate.finish{c.cancel();continuation.resume(throwing:ProtocolError.localNetworkDenied)}
+                case .cancelled:gate.finish{continuation.resume(throwing:ProtocolError.closed)}
+                default:break
+                }
             }
             c.start(queue:queue)
-            queue.asyncAfter(deadline:.now()+5){gate.finish{c.cancel();continuation.resume(throwing:ProtocolError.timeout)}}
+            queue.asyncAfter(deadline:.now()+5){gate.finish{let error:Error=c.currentPath?.unsatisfiedReason == .localNetworkDenied ? ProtocolError.localNetworkDenied:ProtocolError.timeout;c.cancel();continuation.resume(throwing:error)}}
         }
         try await authenticate()
     }
