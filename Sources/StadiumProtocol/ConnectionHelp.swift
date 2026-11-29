@@ -1,0 +1,18 @@
+import Foundation
+
+/// Recovery instructions for an interrupted transport; never expose raw addresses
+/// or claim another editor is running unless its presence was actually confirmed.
+public enum StadiumConnectionHelp {
+    public static func message(for route:StadiumConnectionRoute)->String {
+        let guidance:String
+        switch route {
+        case .usb:
+            guidance="StadiumPad cannot reach Stadium through the USB cable.\n\nCheck that Stadium is powered on. Use a USB data cable and check any adapter or hub, then unplug and reconnect the cable."
+        case .bridge,.hybrid:
+            guidance="StadiumPad lost its connection through your selected PedalBridge.\n\nCheck that your Pi or Mac is powered on and PedalBridge is running. Keep the tablet near the bridge with Bluetooth on. Check that Stadium is powered on and connected to the bridge by USB, or is reachable on its Wi-Fi network. If Stadium's Wi-Fi has stopped responding, restart Stadium."
+        case .automatic,.wifi:
+            guidance="StadiumPad cannot reach Stadium over the network.\n\nCheck that Stadium is powered on, Remote Access is enabled, and both devices are on the same network. If Stadium's Wi-Fi has stopped responding, restart Stadium."
+        }
+        return guidance+"\n\nIf another editor is using this pedal, close it first. Tap OK to reconnect, or open Connection settings to choose another method. Interrupted changes will not be sent again."
+    }
+}

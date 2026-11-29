@@ -1,3 +1,10 @@
+2026-11-28: iPad Full/Hybrid actual spare-only native checks both pass (11 each),
+original complete native/saved bytes restored. Full owner QCPad43 driver10 remains
+installed; physically keep QC on iPad. StadiumPad iPad64 adds route-appropriate
+plain-language recovery and retains every existing feature. 114 Swift tests pass.
+Mac64 build/checks in progress; release matrix and physical/signing/domain gates
+remain in central Handoff. Do not call the entire beta ready or strip QC USB.
+
 Current 2026-11-28: Android Full/Hybrid representative actual hardware regression
 passed (32 checks; spare-only writes and complete restoration). See VALIDATION.
 QCPad remains physically on iPad; do not move cables. Current release checklist is

@@ -1,3 +1,30 @@
+## 2026-11-28 — iPad helper routes and connection recovery
+
+Current iPad native checks passed on both Full PedalBridge and true Hybrid through
+the Pi, retaining the QC-to-iPad USB cable. Each route passed 11 spare-only checks:
+power toggle, Bass change, complete block/value restoration, new-spare-only save,
+all existing saved references preserved, original location/scene/dirty state,
+complete native restoration and byte-identical original saved data. The diagnostic
+refuses dirty sources, records a unique durable report and spare allocation, checks
+restoration context, and never retries a write. Native target-table ordering is
+compared only after unique-ID/membership validation; all native fields remain.
+No Matrix level writes, global changes or existing-preset saves occurred.
+
+Optimized diagnostic reads on this run: Pi Full approximately 396–400 ms batched,
+640–698 ms sequential; Hybrid approximately 80–83 ms batched, 156–160 ms sequential.
+These are native state reads, not gesture-to-pedal or subjective latency claims.
+Both paths reported USB Matrix available. An additional read-only Mac-helper path
+connected with Matrix correctly unavailable because that helper had no Stadium USB.
+No current Mac native USB qualification is implied.
+
+Build 64 improves iOS/Mac connection-loss recovery: ordinary transport failures no
+longer assert the official editor is open. Instructions match cable/network/helper
+mode, explain the known Stadium Wi-Fi restart workaround, and retain manual OK
+reconnect without replaying interrupted changes. Confirmed local official-editor
+handoff retains its explicit editor notice. All 114 Swift tests and Android recovery
+message tests pass; iPad Release64 builds. Direct Stadium USB remains deferred to
+the owner; all-mode UI, Matrix write and official-editor acceptance remain separate.
+
 ## 2026-11-28 — Android Full PedalBridge and Hybrid hardware regression
 
 StadiumPad Android 1.3.7 (17), current Pi helper and actual Stadium USB:

@@ -590,6 +590,8 @@ import StadiumNetwork
         catch {if generation==token {errorText=error.localizedDescription};return false}
     }
     #if DEBUG
+    var routeAcceptanceSession:StadiumSession? {session}
+    var routeAcceptanceBackups:PresetBackupStore {backups}
     func benchmarkReadTiming()async throws->[String:Double] {
         guard connected,!busy,let current=session else{throw ProtocolError.closed}
         busy=true;defer{busy=false}
@@ -598,7 +600,14 @@ import StadiumNetwork
     #endif
     private func fail(_ error:Error) {
         guard !(error is CancellationError) else{return}
-        interruptForEditor("The Stadium connection ended. "+error.localizedDescription+" Another editor may be using the pedal.")
+        if error.localizedDescription.localizedCaseInsensitiveContains("Helix Stadium is open") {
+            interruptForEditor();report();return
+        }
+        let host=currentHost,port=currentPort,route=connectionRoute,pair=activeBridgePair
+        stop(reason:"connection interrupted")
+        reconnectAfterNotice={ [weak self] in self?.connect(host:host,port:port,route:route,bridgePair:pair) }
+        status="The Stadium connection ended."
+        errorText=StadiumConnectionHelp.message(for:route)
         report()
     }
     private func report() {

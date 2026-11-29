@@ -519,6 +519,9 @@ private struct PresetFolderHarness:View {
         if route == .hybrid {try await Task.sleep(for:.seconds(3))}
         var result:[String:Any]=["stage":"complete","transport":monitor.tabletTransport,"matrixAvailable":monitor.bridgeMatrixAvailable,"connected":monitor.connected,"bluetooth":pair.bluetooth,"hasSnapshot":monitor.snapshot != nil,"error":monitor.errorText ?? "","helperKind":helperSettings["kind"] as? String ?? "","settingsOnline":helperSettings["ok"] as? Bool ?? false]
         if monitor.connected {result["timing"]=try await monitor.benchmarkReadTiming()}
+        if ProcessInfo.processInfo.arguments.contains("--verify-route-acceptance"),monitor.connected {
+            result["nativeAcceptance"]=await verifyRouteAcceptance(monitor)
+        }
         if ProcessInfo.processInfo.arguments.contains("--verify-bluetooth-restart") {
             let beforeRestart=monitor.connectionID
             let beforeMatrixGeneration=monitor.bridgeConnection?.generation
