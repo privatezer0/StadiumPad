@@ -219,6 +219,14 @@ struct StadiumView:View {
                 usbDiscovery.stop()
             } else if !host.isEmpty {address=host;monitor.connect(host:host,route:connectionRoute)}
 #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--verify-route-acceptance") {
+                for _ in 0..<160 {if monitor.connected {break};try? await Task.sleep(for:.milliseconds(250))}
+                let acceptance=await verifyRouteAcceptance(monitor)
+                let result:[String:Any]=["connected":monitor.connected,"transport":monitor.tabletTransport,"matrixAvailable":monitor.bridgeMatrixAvailable,"nativeAcceptance":acceptance]
+                let file=FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0].appendingPathComponent("direct-route-acceptance.json")
+                if let data=try? JSONSerialization.data(withJSONObject:result) {try? data.write(to:file,options:.atomic)}
+                return
+            }
             if ProcessInfo.processInfo.arguments.contains("--verify-tuner-navigation") || ProcessInfo.processInfo.arguments.contains("--capture-matrix-layout") || ProcessInfo.processInfo.arguments.contains("--verify-matrix-solo") || ProcessInfo.processInfo.arguments.contains("--verify-matrix-pan") || ProcessInfo.processInfo.arguments.contains("--show-matrix") || ProcessInfo.processInfo.arguments.contains("--prepare-usb-spares") || ProcessInfo.processInfo.arguments.contains("--inspect-usb-matrix") || ProcessInfo.processInfo.arguments.contains("--verify-global-eq-stream") || ProcessInfo.processInfo.arguments.contains("--show-global-eq") || ProcessInfo.processInfo.arguments.contains("--verify-global-eq") || ProcessInfo.processInfo.arguments.contains("--verify-command-center") || ProcessInfo.processInfo.arguments.contains("--verify-library-backup") || ProcessInfo.processInfo.arguments.contains("--verify-clones") || ProcessInfo.processInfo.arguments.contains("--verify-selection-memory") || ProcessInfo.processInfo.arguments.contains("--verify-live-sync") || ProcessInfo.processInfo.arguments.contains("--verify-discard") || ProcessInfo.processInfo.arguments.contains("--verify-focus") || ProcessInfo.processInfo.arguments.contains("--verify-reorder-resume") || ProcessInfo.processInfo.arguments.contains("--verify-reorder") || ProcessInfo.processInfo.arguments.contains("--verify-tuner") || ProcessInfo.processInfo.arguments.contains("--verify-performance") || ProcessInfo.processInfo.arguments.contains("--verify-spare-edit") || ProcessInfo.processInfo.arguments.contains("--verify-layout") || ProcessInfo.processInfo.arguments.contains("--verify-models") {
                 for _ in 0..<70 {if monitor.connected {break};try? await Task.sleep(for:.milliseconds(200))}
                 if ProcessInfo.processInfo.arguments.contains("--prepare-usb-spares") {await prepareUSBSpareChecks(monitor)}

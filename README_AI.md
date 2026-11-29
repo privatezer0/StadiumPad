@@ -762,3 +762,21 @@ rejects unnecessary microphone/location capabilities. Release64 artifact passes.
 This checks packaging; it does not prove hardware editing. Live Mac connection
 qualification remains blocked by pending macOS privacy authorization. No global
 privacy reset or studio audio changes were made.
+
+
+## Standalone iPad Wi-Fi qualification — November 28, 2026
+
+The optimized DEBUG spare-only acceptance harness can also run on an explicitly
+selected direct route, with the same explicit owner authorization gate. Actual
+iPad Wi-Fi passed all11 checks: new empty spare, native power toggle and Bass
+parameter readback, complete spare restoration, spare-only save, existing preset
+references preserved, original location/scene/dirty state and full native settings
+restored, original saved bytes untouched. Transport reported Wi-Fi and Matrix was
+unavailable. Full/Hybrid had already passed the same checks separately. This is
+representative editing qualification, not a claim that every feature/model or
+direct USB has been tested. Normal Release64 and original preferences are restored
+after diagnostics; raw reports/backups are private and excluded from Git.
+
+StadiumPad64 was uploaded and processed in App Store Connect, assigned to the
+existing internal group only. External submission is unavailable while62 awaits
+Beta App Review. No public beta invitation was sent.
