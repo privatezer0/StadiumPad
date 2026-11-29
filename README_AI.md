@@ -1,3 +1,29 @@
+## Bounded USB EQ investigation and restoration — November 28, 2026
+
+Additional spare-only probes did not qualify USB Global EQ persistence. Retaining
+native integer output flags, waiting read-only for 25 seconds after the one commit,
+and opening a read-only DSP subscription each failed to obtain the expected
+nonbaseline device-owned EQ snapshot. None replayed the uncertain edit. Every
+probe restored its original tone, location, scene, saved source and complete
+EQ/Matrix baseline. The wire-type experiment is retained privately, not shipped;
+full installed build68 and its validated installers remain unchanged.
+
+An official editor comparison on the verified spare displayed a temporary Mid
+gain change while both USB and Wi-Fi property reads still returned the baseline.
+The official UI was explicitly restored to 0.0 dB and closed. Do not infer actual
+DSP persistence from its UI or command acknowledgement, or fabricate confirmation
+by writing the readback mirror. Offline comparison reproduced authentic desktop
+commit and live gain messages byte-for-byte with the existing codec, ruling out
+the proposed float-width/property-type change as a justified fix.
+
+A final independent read confirmed byte-identical original live tone, original
+preset/scene/clean state, and complete EQ/Matrix baseline. Mac PedalBridge again
+reported both pedals online over USB, Matrix available, no official editor and
+zero health failures. Normal full iPad68 is foreground with its idle timer disabled.
+Android is absent from the Mac USB debug inventory; its screen cannot be kept awake
+remotely. Current-build iPad direct USB checks still require a physical cable move.
+No firmware, studio audio, Pi networking, or existing owner preset was changed.
+
 ## Additional native Mac USB Matrix/EQ qualification — November28,2026
 
 Using a fourth newly allocated spare and the unique USB Stadium MIDI endpoint,
