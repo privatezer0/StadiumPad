@@ -5,18 +5,56 @@ public final class MainActivity extends Activity {
  PedalBridge.Store bridgeStore;String connectionRoute="automatic";
  FileCompanion files;String importDevice;int importGeneration,importCloneFolder;byte[] cloneExport;File backupExport;
  MatrixPopup matrixPopup;Monitor monitor;EditorView editor;NsdManager nsd;NsdManager.DiscoveryListener listener;WifiManager.MulticastLock multicast;LinearLayout results;final Set<String> found=new HashSet<>();final ArrayDeque<NsdServiceInfo> resolveQueue=new ArrayDeque<>();boolean resolving=false;int discoveryGeneration=0;String discoveryType="";AlertDialog connectionDialog;
- @Override public void onCreate(Bundle saved){super.onCreate(saved);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);bluetoothBridge=new BluetoothBridge(this);bridgeStore=new PedalBridge.Store(this);monitor=new Monitor(this,()->{if(editor!=null)editor.invalidate();},this::problem);monitor.connectionEnded=this::connectionEnded;files=new FileCompanion(this);editor=new EditorView(this,monitor);setContentView(editor);if(getIntent().getData()!=null)editor.post(()->receivePairLink(getIntent()));if(Arrays.asList("bridge","hybrid").contains(monitor.preferences.getString("route","automatic"))){if(bridgeStore.pair!=null&&BluetoothBridge.bluetooth(bridgeStore.pair)&&BluetoothBridge.granted(this))monitor.connectBridge(bridgeStore.pair,monitor.preferences.getString("route","bridge"));}else if(!monitor.host.isEmpty())monitor.connect(monitor.host,monitor.preferences.getInt("port",2001),monitor.preferences.getString("route","automatic"));}
- @Override protected void onPause(){super.onPause();stopDiscovery();if(monitor!=null)monitor.leaveTuner();}
+ @Override public void onCreate(Bundle saved){super.onCreate(saved);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);bluetoothBridge=new BluetoothBridge(this);bridgeStore=new PedalBridge.Store(this);monitor=new Monitor(this,()->{if(editor!=null)editor.invalidate();},this::problem);monitor.connectionEnded=this::connectionEnded;files=new FileCompanion(this);editor=new EditorView(this,monitor);setContentView(editor);if(getIntent().getData()!=null)editor.post(()->receivePairLink(getIntent()));editor.post(this::startPreferredConnection);}
+
+ @Override protected void onPause(){super.onPause();stopUSBProbe();stopDiscovery();if(monitor!=null)monitor.leaveTuner();}
  @Override protected void onDestroy(){stopDiscovery();if(monitor!=null)monitor.destroy();super.onDestroy();}
  @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);receivePairLink(intent);}
+ NsdManager.DiscoveryListener usbStartupListener;int usbProbeEpoch;
+ void stopUSBProbe(){usbProbeEpoch++;if(usbStartupListener!=null){try{((NsdManager)getSystemService(NSD_SERVICE)).stopServiceDiscovery(usbStartupListener);}catch(Exception ignored){}usbStartupListener=null;}}
+ void wirelessChoice(){
+  if(isFinishing()||isDestroyed())return;
+  monitor.status="No USB Stadium connected. Choose Wi-Fi or PedalBridge.";editor.invalidate();
+  new AlertDialog.Builder(this).setTitle("No USB Stadium connected").setMessage("Connect a USB cable for direct control, or choose a wireless connection.")
+   .setPositiveButton("Stadium Wi-Fi",(d,w)->{monitor.preferences.edit().putString("route","wifi").apply();connection();})
+   .setNeutralButton("PedalBridge",(d,w)->{String route=monitor.preferences.getString("route","bridge");if(!ConnectionHelp.bridge(route))route="bridge";monitor.preferences.edit().putString("route",route).apply();if(bridgeStore.pair!=null&&BluetoothBridge.bluetooth(bridgeStore.pair)&&BluetoothBridge.granted(this))monitor.connectBridge(bridgeStore.pair,route);else connection();})
+   .setNegativeButton("Not now",null).show();
+ }
+ void startPreferredConnection(){
+  if(monitor.busy||monitor.connecting)return;
+  String chosen=monitor.preferences.getString("route","automatic");
+  boolean forced=monitor.preferences.getBoolean("routeOverride",false);
+  if(forced&&!chosen.equals("usb")){
+   if(ConnectionHelp.bridge(chosen)){if(bridgeStore.pair!=null&&BluetoothBridge.bluetooth(bridgeStore.pair)&&BluetoothBridge.granted(this))monitor.connectBridge(bridgeStore.pair,chosen);else connection();}
+   else if(!monitor.host.isEmpty())monitor.connect(monitor.host,monitor.preferences.getInt("port",2001),chosen);else connection();
+   return;
+  }
+  stopUSBProbe();monitor.workspace.usb.refresh();
+  if(monitor.workspace.usb.candidates().isEmpty()){if(forced)problem("USB is selected in Setup, but Stadium is not plugged in. Connect its USB data cable or choose a different connection in Setup.");else wirelessChoice();return;}
+  monitor.status="Finding USB Stadium…";editor.invalidate();final int token=usbProbeEpoch;
+  try {
+   final android.net.Network network=PedalBridge.directNetwork(this,"usb");
+   NsdManager manager=(NsdManager)getSystemService(NSD_SERVICE);
+   usbStartupListener=new NsdManager.DiscoveryListener(){
+    public void onDiscoveryStarted(String t){}public void onDiscoveryStopped(String t){}
+    public void onStartDiscoveryFailed(String t,int e){}public void onStopDiscoveryFailed(String t,int e){}public void onServiceLost(NsdServiceInfo s){}
+    public void onServiceFound(NsdServiceInfo s){if(token!=usbProbeEpoch)return;manager.resolveService(s,new NsdManager.ResolveListener(){
+     public void onResolveFailed(NsdServiceInfo s,int e){}
+     public void onServiceResolved(NsdServiceInfo s){runOnUiThread(()->{if(token!=usbProbeEpoch||s.getHost()==null)return;stopUSBProbe();monitor.connect(s.getHost().getHostAddress(),s.getPort(),"usb");});}
+    });}
+   };
+   if(Build.VERSION.SDK_INT>=33)manager.discoverServices("_stadiumserver._tcp.",NsdManager.PROTOCOL_DNS_SD,network,this::runOnUiThread,usbStartupListener);
+   else manager.discoverServices("_stadiumserver._tcp.",NsdManager.PROTOCOL_DNS_SD,usbStartupListener);
+   monitor.ui.postDelayed(()->{if(token!=usbProbeEpoch)return;stopUSBProbe();problem("Stadium is plugged in, but its USB editor is not available. Check the USB data cable and enable Remote Access on Stadium, then open Connection settings to try again.");},4000);
+  }catch(Exception e){stopUSBProbe();problem("Stadium is plugged in, but its USB network is not ready. Check the data cable and Remote Access on the pedal, then try USB in Connection settings.");}
+ }
  void connectionEnded(String detail){
   if(isFinishing()||isDestroyed())return;
   final String route=monitor.preferences.getString("route","automatic");
   monitor.status=ConnectionHelp.title(route,detail)+". Open Connection settings or reconnect.";editor.invalidate();
   new AlertDialog.Builder(this).setTitle(ConnectionHelp.title(route,detail)).setMessage(ConnectionHelp.message(route,detail)).setCancelable(false)
    .setPositiveButton("OK — Reconnect",(d,w)->{
-    if(ConnectionHelp.bridge(route)){PedalBridge.Pair pair=monitor.activeBridgePair!=null?monitor.activeBridgePair:bridgeStore.pair;if(pair!=null&&BluetoothBridge.bluetooth(pair)){monitor.connectBridge(pair,route);return;}connection();}
-    else monitor.connect(monitor.host,monitor.preferences.getInt("port",2001),route);
+    startPreferredConnection();
    }).setNeutralButton("Connection settings",(d,w)->{monitor.stop();if(connectionDialog!=null)connectionDialog.dismiss();connection();})
    .setNegativeButton("Close",(d,w)->monitor.stop()).show();
  }
@@ -55,20 +93,21 @@ public final class MainActivity extends Activity {
  void connection(){
   if(monitor.busy){problem("Wait for the current transaction to finish.");return;}
   LinearLayout body=column();body.addView(text("Choose how this tablet connects to Stadium."));
-  connectionRoute=monitor.preferences.getString("route","automatic");
+  connectionRoute=monitor.preferences.getBoolean("routeOverride",false)?monitor.preferences.getString("route","automatic"):"automatic";
   LinearLayout modes=new LinearLayout(this);modes.setOrientation(1);body.addView(modes);
   TextView description=text(ConnectionHelp.description(connectionRoute));body.addView(description);
   LinearLayout address=column();body.addView(address);
   EditText host=new EditText(this);host.setSingleLine(true);host.setHint("Stadium hostname or IP address");host.setText(bridgeStore.pair!=null&&BluetoothBridge.bluetooth(bridgeStore.pair)?"":monitor.host);address.addView(host);
   EditText port=new EditText(this);port.setInputType(2);port.setSingleLine(true);port.setHint("Port");port.setText(String.valueOf(monitor.preferences.getInt("port",2001)));address.addView(port);
-  String[] routes={"wifi","usb","bridge","hybrid","automatic"};String[] labels={"Wi-Fi","USB / cable","Full PedalBridge","Hybrid PedalBridge","Automatic direct"};
+  String[] routes={"wifi","usb","bridge","hybrid","automatic"};String[] labels={"Wi-Fi","USB / cable","Full PedalBridge","Hybrid PedalBridge","Automatic · USB first"};
   List<Button> choices=new ArrayList<>();
   Runnable update=()->{for(int i=0;i<choices.size();i++){Button choice=choices.get(i);boolean selected=routes[i].equals(connectionRoute);choice.setText((selected?"✓  ":"")+labels[i]);choice.setSelected(selected);choice.setContentDescription(labels[i]+(selected?", selected":""));android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(selected?0xff51441d:0xff17171b);bg.setCornerRadius(7*getResources().getDisplayMetrics().density);bg.setStroke((int)(2*getResources().getDisplayMetrics().density),selected?0xffe6c55b:0xff45454d);choice.setBackground(bg);}description.setText(ConnectionHelp.description(connectionRoute));address.setVisibility(ConnectionHelp.bridge(connectionRoute)?View.GONE:View.VISIBLE);};
-  for(int i=0;i<routes.length;i+=2){LinearLayout row=new LinearLayout(this);row.setOrientation(0);modes.addView(row);for(int j=i;j<Math.min(i+2,routes.length);j++){final String selectedRoute=routes[j];Button choice=button(labels[j],()->{connectionRoute=selectedRoute;monitor.preferences.edit().putString("route",selectedRoute).apply();update.run();if(connectionDialog!=null&&connectionDialog.isShowing())discover();});choices.add(choice);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,(int)(48*getResources().getDisplayMetrics().density),1);lp.setMargins(2,3,2,3);row.addView(choice,lp);}}
+  for(int i=0;i<routes.length;i+=2){LinearLayout row=new LinearLayout(this);row.setOrientation(0);modes.addView(row);for(int j=i;j<Math.min(i+2,routes.length);j++){final String selectedRoute=routes[j];Button choice=button(labels[j],()->{connectionRoute=selectedRoute;monitor.preferences.edit().putString("route",selectedRoute).putBoolean("routeOverride",!selectedRoute.equals("automatic")).apply();update.run();if(connectionDialog!=null&&connectionDialog.isShowing())discover();});choices.add(choice);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,(int)(48*getResources().getDisplayMetrics().density),1);lp.setMargins(2,3,2,3);row.addView(choice,lp);}}
   update.run();results=column();
   body.addView(button("Find Stadium / PedalBridge",this::discover));body.addView(results);
   body.addView(button("PedalBridge settings",this::bridgePreferences));
   body.addView(button("Connect",()->{try{
+   if(connectionRoute.equals("automatic")){connectionDialog.dismiss();startPreferredConnection();return;}
    if(ConnectionHelp.bridge(connectionRoute)){if(bridgeStore.pair==null||!BluetoothBridge.bluetooth(bridgeStore.pair)){discoverBluetooth();return;}monitor.stop();monitor.connectBridge(bridgeStore.pair,connectionRoute);}
    else{int p=Integer.parseInt(port.getText().toString());if(p<1||p>65534||host.getText().toString().trim().isEmpty())throw new Exception();monitor.stop();monitor.connect(host.getText().toString().trim(),p,connectionRoute);}
    connectionDialog.dismiss();

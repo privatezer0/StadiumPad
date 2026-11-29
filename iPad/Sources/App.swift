@@ -34,8 +34,13 @@ struct StadiumView:View {
     @State private var blocksPresetID:Int?
     @State private var selected:BlockSelection?
     @State private var showConnection=false
+    @State private var chooseWirelessRoute=false
+    @State private var checkingPreferredRoute=false
+    @State private var pendingCableChange=false
     @AppStorage("stadiumConnectionRoute") private var connectionRoute:StadiumConnectionRoute = .automatic
+    @AppStorage("stadiumConnectionOverride") private var connectionOverride=false
     @StateObject private var usbDiscovery=USBStadiumDiscovery()
+    @StateObject private var usbPresence=MatrixUSBMIDI()
     @StateObject private var bridgeSettings=PedalBridgeSettings()
     @StateObject private var bridgeDiscovery=StadiumDiscovery(serviceType:"_pedalbridge._tcp.")
     @State private var bridgeLink=""
@@ -152,6 +157,16 @@ struct StadiumView:View {
             Button("Replace Model") {if let pendingSelection,let pendingModel {Task {if let block=await monitor.replace(context:pendingSelection.context,destination:pendingModel) {select(block)}}}}
         } message:{Text("The new model starts with its own settings. The current preset is backed up before replacement; choose Save to keep the change.")}
         .popover(isPresented:$showInfo){presetInfo.frame(width:360).padding(20).presentationCompactAdaptation(.popover)}
+        .confirmationDialog("No USB Stadium connected",isPresented:$chooseWirelessRoute,titleVisibility:.visible) {
+            Button("Use Stadium Wi-Fi"){connectionRoute = .wifi;showConnection=true}
+            Button("Use PedalBridge"){
+                if !connectionRoute.usesHelper {connectionRoute = .bridge}
+                bridgeSettings.reload()
+                if let pair=bridgeSettings.pair,pair.bluetooth {monitor.connect(host:pair.host,route:connectionRoute,bridgePair:pair)}
+                else {showConnection=true}
+            }
+            Button("Not now",role:.cancel){}
+        } message:{Text("Connect a USB cable for direct control, or choose a wireless connection.")}
         .popover(isPresented:$showConnection,arrowEdge:.top){connection.frame(width:560).padding(20).presentationCompactAdaptation(.popover)}
         .confirmationDialog("Save changes to \(saveLabel)?",isPresented:$showSave,titleVisibility:.visible) {
             Button("Save Preset"){if let saveID {Task {await monitor.save(expectedID:saveID)}}}
@@ -184,6 +199,12 @@ struct StadiumView:View {
                 if let block {applySelection(block,remember:false)}
             }
         }
+        .onChange(of:usbPresence.online){_,_ in
+            guard !preview,!connectionOverride,!ProcessInfo.processInfo.arguments.contains("--verify-route-acceptance") else{return}
+            pendingCableChange=true
+            if !monitor.busy {Task {await handleCableChange()}}
+        }
+        .onChange(of:monitor.busy){_,busy in if !busy,pendingCableChange {Task {await handleCableChange()}}}
         .onChange(of:monitor.lastCopy?.preset.contentID){_,_ in libraryRevision+=1}
         .task(id:monitor.connected){await refreshInventoryForConnection()}
         .task {await startEditor()}
@@ -194,8 +215,18 @@ struct StadiumView:View {
         catch is CancellationError {}
         catch {if monitor.connected && !Task<Never,Never>.isCancelled {monitor.errorText=error.localizedDescription}}
     }
+    @MainActor private func handleCableChange()async {
+        guard pendingCableChange,!monitor.busy,!checkingPreferredRoute else{return}
+        pendingCableChange=false
+        if usbPresence.online {
+            if monitor.tabletTransport != "USB" {await startEditor()}
+        } else if connectionRoute == .usb {
+            monitor.stop(reason:"USB disconnected");chooseWirelessRoute=true
+        }
+    }
     @MainActor private func startEditor()async {
-            guard !preview else{return}
+            guard !preview,!checkingPreferredRoute else{return}
+            checkingPreferredRoute=true;defer{checkingPreferredRoute=false}
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--verify-official-handoff") {await verifyOfficialEditorHandoff(monitor);return}
             if ProcessInfo.processInfo.arguments.contains("--connect-pedalbridge") {
@@ -208,6 +239,26 @@ struct StadiumView:View {
             if let route=ProcessInfo.processInfo.environment["STADIUM_CONNECTION_ROUTE"],let selectedRoute=StadiumConnectionRoute(rawValue:route) {connectionRoute=selectedRoute}
             #endif
             if ProcessInfo.processInfo.arguments.contains("--verify-bluetooth") {return}
+            // Only explicit DEBUG route qualification bypasses normal cable-first startup.
+            #if DEBUG
+            let explicitRouteTest=ProcessInfo.processInfo.arguments.contains("--verify-route-acceptance") || ProcessInfo.processInfo.arguments.contains("--connect-pedalbridge") || ProcessInfo.processInfo.environment["STADIUM_CONNECTION_ROUTE"] != nil
+            #else
+            let explicitRouteTest=false
+            #endif
+            if !explicitRouteTest && !connectionOverride {
+                usbPresence.refresh()
+                if !usbPresence.online {monitor.status="No USB Stadium connected. Choose Wi-Fi or PedalBridge.";chooseWirelessRoute=true;return}
+                usbDiscovery.search()
+                for _ in 0..<16 {if !usbDiscovery.devices.isEmpty || Task.isCancelled {break};try? await Task.sleep(for:.milliseconds(150))}
+                guard !Task.isCancelled else{usbDiscovery.stop();return}
+                if let device=usbDiscovery.devices.first {
+                    address=device.host;connectionRoute = .usb
+                    monitor.connect(host:device.host,port:device.port,route:.usb,interface:device.interface)
+                    usbDiscovery.stop();return
+                }
+                usbDiscovery.stop()
+                monitor.errorText="Stadium is plugged in, but its USB editor is not available. Check the USB data cable and enable Remote Access on Stadium, then try USB in Connection settings.";return
+            }
             if connectionRoute.usesHelper {
                 bridgeSettings.reload()
                 if let pair=bridgeSettings.pair,pair.bluetooth {monitor.connect(host:pair.host,route:connectionRoute,bridgePair:pair)}else{monitor.status="Choose a nearby PedalBridge using the connection button."}
@@ -372,7 +423,8 @@ struct StadiumView:View {
             Text("Stadium connection").font(.title2.bold())
             Text(monitor.status).font(.callout)
             if monitor.connected || monitor.connecting || monitor.reconnectingBridge {Button("Disconnect"){monitor.stop()}.buttonStyle(.bordered).disabled(monitor.busy)}
-            Picker("Connection",selection:$connectionRoute){ForEach(StadiumConnectionRoute.allCases,id:\.self){Text($0.title).tag($0)}}.pickerStyle(.segmented).accessibilityIdentifier("stadium-connection-route")
+            Picker("Connection",selection:Binding(get:{connectionOverride ? connectionRoute:.automatic},set:{connectionOverride = $0 != .automatic;connectionRoute=$0})){ForEach(StadiumConnectionRoute.allCases,id:\.self){Text($0.title).tag($0)}}.pickerStyle(.segmented).accessibilityIdentifier("stadium-connection-route")
+            Text(connectionOverride ? "Manual override: this connection stays selected, even when USB is plugged in.":"Automatic: use direct USB first; otherwise choose Wi-Fi or PedalBridge.").font(.caption)
             if connectionRoute.usesHelper {
                 Picker("PedalBridge settings",selection:$bridgePreferencesTab){Text("Connection").tag(false);Text("PedalBridge").tag(true)}.pickerStyle(.segmented).accessibilityIdentifier("pedalbridge-settings-tabs")
                 if bridgePreferencesTab,let pair=bridgeSettings.pair {
@@ -395,7 +447,7 @@ struct StadiumView:View {
             } else {
             TextField("Stadium address",text:$address).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
             HStack {
-                Button(connectionRoute == .usb ? "Find USB Stadium":(monitor.connected ? "Switch to Address":"Connect")) {if connectionRoute == .usb {usbDiscovery.search()}else{discovery.stop();monitor.connect(host:address.trimmingCharacters(in:.whitespacesAndNewlines),route:connectionRoute);showConnection=false}}.buttonStyle(.borderedProminent).disabled(monitor.busy || (connectionRoute != .usb && address.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty))
+                Button(!connectionOverride ? "Connect automatically":connectionRoute == .usb ? "Find USB Stadium":(monitor.connected ? "Switch to Address":"Connect")) {if !connectionOverride {showConnection=false;Task {await startEditor()}}else if connectionRoute == .usb {usbDiscovery.search()}else{discovery.stop();monitor.connect(host:address.trimmingCharacters(in:.whitespacesAndNewlines),route:connectionRoute);showConnection=false}}.buttonStyle(.borderedProminent).disabled(monitor.busy || (connectionOverride && connectionRoute != .usb && address.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty))
                 Button(discovery.searching ? "Searching…":(connectionRoute == .usb ? "Search USB":"Search Network")){if connectionRoute == .usb {usbDiscovery.search()}else{discovery.search()}}.disabled(discovery.searching || monitor.busy)
             }
             ScrollView {VStack(alignment:.leading,spacing:12) {ForEach(connectionRoute == .usb ? usbDiscovery.devices:discovery.devices){device in Button {address=device.host;discovery.stop();usbDiscovery.stop();monitor.connect(host:device.host,port:device.port,route:connectionRoute,interface:device.interface);showConnection=false} label:{Label(device.id,systemImage:device.host==monitor.currentHost ? "checkmark.circle.fill":"hifispeaker")}.disabled(monitor.busy)}}}.frame(maxHeight:180)

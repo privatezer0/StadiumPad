@@ -455,3 +455,10 @@ its live-Pi validation. Current iPad state reads over USB still average roughly
 0.6–0.7sec. The optimized build has not demonstrated an action-latency improvement;
 full preset/model/reorder response remains pending owner feedback. No live preset,
 parameter, mixer or save write was performed during this qualification.
+
+
+## Public beta acceptance
+
+Use the [beta acceptance checklist](docs/BETA_ACCEPTANCE.md) to record current-build
+results for each supported platform and connection. Not run and Blocked remain open;
+previous builds do not automatically qualify a release candidate.

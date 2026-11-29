@@ -17,7 +17,7 @@ final class ConnectionHelp {
    case "usb":return "USB / cable: connect Stadium directly to this tablet with a USB data cable or supported USB network adapter.";
    case "bridge":return "Full PedalBridge: all controls go through your selected Pi or Mac over Bluetooth. Stadium connects to that bridge by USB or Wi-Fi.";
    case "hybrid":return "Hybrid PedalBridge: edit directly over Stadium Wi-Fi and use your USB-connected bridge for Matrix. If direct Wi-Fi is unavailable, connect through the bridge.";
-   default:return "Automatic direct: find Stadium over a direct Wi-Fi or USB network connection. Choose Full PedalBridge below to use a Pi or Mac.";
+   default:return "Automatic: use a connected Stadium USB cable first. Without USB, choose Stadium Wi-Fi or PedalBridge. Choose another mode here to keep a manual override.";
   }
  }
 }

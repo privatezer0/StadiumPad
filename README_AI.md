@@ -1,3 +1,19 @@
+## Automatic USB priority and beta acceptance checklist
+
+Apple65/Android1.3.8(18) check for a physical Stadium USB connection first in
+Automatic. Without USB, launch offers Stadium Wi-Fi or PedalBridge; an attached
+pedal with an unavailable USB editor gets cable/Remote Access guidance. Explicit
+Setup route choices are remembered overrides, including Full and Hybrid. Existing
+saved route keys remain compatible; the new override flag distinguishes deliberate
+choices from an old remembered automatic route. Apple defers cable switching while
+an edit is busy. No uncertain write is replayed.
+
+Apple65 signed build and Android18 original-signer APK build pass;115 Swift and
+815 Java parity checks, route-help checks,8 parity loopbacks and5 block-power
+loopbacks pass. Apple65 installed. Android tablet is not currently visible for a
+new installation or physical route qualification. Current-build cable/override
+hardware scenarios remain open in docs/BETA_ACCEPTANCE.md; no new TestFlight upload.
+
 2026-11-28: iPad Full/Hybrid actual spare-only native checks both pass (11 each),
 original complete native/saved bytes restored. Full owner QCPad43 driver10 remains
 installed; physically keep QC on iPad. StadiumPad iPad64 adds route-appropriate
