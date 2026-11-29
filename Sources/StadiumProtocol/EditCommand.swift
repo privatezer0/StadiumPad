@@ -1,6 +1,7 @@
 import Foundation
 
 public enum EditCommand:Sendable {
+    case blockEnabled(EditContext,Bool)
     case parameter(EditContext,ParameterDefinition,Value)
     case reorder(flow:Int,from:Int,to:Int)
     case tuner(Bool)
@@ -17,6 +18,9 @@ public enum EditCommand:Sendable {
             } else {
                 address="/ParamValueSet";values += [.int(Int64(context.path)),.int(Int64(context.position)),.int(Int64(context.slot)),.int(Int64(definition.id)),wire,.int(-1)]
             }
+        case .blockEnabled(let context,let enabled):
+            try context.validate();guard (1...12).contains(context.position%14) else{throw ProtocolError.invalid("Select an effect block.")}
+            address="/BlockEnableSet";values += [.int(Int64(context.path)),.int(Int64(context.position)),.int(enabled ? 1:0)]
         case .selection(let context):
             try context.validate();address="/SelectedBlockSet";values += [.int(Int64(context.path)),.int(Int64(context.position))]
         case .reorder(let flow,let from,let to):

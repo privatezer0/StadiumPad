@@ -1,3 +1,24 @@
+## Block power and control placement — Apple63 / Android1.3.7(17)
+
+StadiumPad places the remembered Knobs/Sliders selector at the bottom center of
+model controls. QCPad is unchanged. The header power icon indicates on/off without
+an ACTIVE/BYPASSED text label; tap it to activate/bypass the selected effect block.
+Android bypassed grid icons and names are dimmed as well as their borders.
+
+Power uses the existing block-level `/BlockEnableSet` command, affecting both
+models in a dual-model block. It checks connection/preset/scene/block/model identity
+and expected state, retains saved/live backups, validates acknowledgement and
+readback, and never retries or saves automatically. Loopback tests cover success,
+stale state, rejected acknowledgement, missing readback and unrelated parameter
+changes. Physical power-toggle testing on a spare remains pending; no owner tone
+was changed to check appearance. 113 Swift tests, 815 Java parity checks, eight
+existing integration tests and five new power failure/success scenarios passed.
+Signed Release Apple63 and Android1.3.7(17) installed in place. Android
+Full PedalBridge reconnected and its actual power icon, dimmed bypassed blocks
+and bottom-center selector were inspected. Apple UI placement compiled; a new
+physical iPad layout inspection is pending while QCPad USB testing is retained.
+Both owner installer mirrors were copied and SHA-256 compared. No TestFlight upload.
+
 ## Android connection clarity — November28,2026
 
 Android1.3.6(16): visible Wi-Fi, USB/cable, Full PedalBridge, Hybrid and Automatic

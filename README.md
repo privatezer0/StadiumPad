@@ -1,6 +1,21 @@
+## Block power and control placement — Apple63 / Android1.3.7(17)
+
+StadiumPad places the remembered Knobs/Sliders selector at the bottom center of
+model controls. QCPad is unchanged. The header power icon indicates on/off without
+an ACTIVE/BYPASSED text label; tap it to activate/bypass the selected effect block.
+Android bypassed grid icons and names are dimmed as well as their borders.
+
+Power uses the existing block-level `/BlockEnableSet` command, affecting both
+models in a dual-model block. It checks connection/preset/scene/block/model identity
+and expected state, retains saved/live backups, validates acknowledgement and
+readback, and never retries or saves automatically. Loopback tests cover success,
+stale state, rejected acknowledgement, missing readback and unrelated parameter
+changes. Physical power-toggle testing on a spare remains pending; no owner tone
+was changed to check appearance.
+
 ## Latest control update — Apple62 / Android1.3.5
 
-Sliders use thick filled bars without circular handles, with the Knobs/Sliders toggle in the upper-right of the control panel. Mac StadiumPad yields to
+Sliders use thick filled bars without circular handles, with the Knobs/Sliders toggle at the bottom center of the control panel. Mac StadiumPad yields to
 Helix Stadium when it is open locally. Unexpected connection loss displays an
 explanation; close the official editor, then tap **OK** to reconnect with fresh
 state. Interrupted edits never replay. A generic connection loss does not prove

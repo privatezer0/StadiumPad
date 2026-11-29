@@ -356,6 +356,12 @@ import StadiumNetwork
         catch {if generation==token {errorText=error.localizedDescription;lastAction=nil}}
     }
     func definitions(_ block:SignalBlock)->[ParameterDefinition] {catalog[String(block.model)]?.parameters.filter{$0.focusOnly != true && block.value($0) != nil} ?? []}
+    func setBlockEnabled(context:EditContext,enabled:Bool,expected:Bool)async {
+        guard connected,!busy,let current=session else{return}
+        busy=true;defer{busy=false};let token=generation
+        do {let state=try await current.setBlockEnabled(context:context,enabled:enabled,expected:expected,backups:backups);guard generation==token else{return};snapshot=state;lastAction="Block power updated · unsaved";report()}
+        catch {if generation==token {errorText=error.localizedDescription;lastAction=nil;stop(reason:"unconfirmed edit")}}
+    }
     func edit(context:EditContext,definition:ParameterDefinition,value:Value,expected:Value) async {
         guard connected,let current=session,!busy || parameterEditing else{return}
         do {try parameterIntents.append(context:context,definition:definition,value:value,expected:expected)}

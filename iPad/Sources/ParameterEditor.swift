@@ -43,8 +43,7 @@ struct InlineBlockEditor:View {
                             let siblings=state.blocks.filter{$0.path==block.path && $0.position==block.position}
                             if siblings.count>1 {ForEach(siblings) {sibling in Button("Cab \(sibling.slot+1)"){select(sibling)}.font(.caption).buttonStyle(.bordered).tint(sibling.slot==block.slot ? style.color:.gray)}}
                         }
-                        Text(block.enabled ? "ACTIVE":"BYPASSED").font(.caption2).foregroundStyle(block.enabled ? style.color:.gray)
-                        Picker("Control view",selection:$knobView){Text("Knobs").tag(true);Text("Sliders").tag(false)}.pickerStyle(.segmented).frame(width:150).accessibilityLabel("Parameter control view")
+                        Button {Task {await monitor.setBlockEnabled(context:selection.context,enabled:!block.enabled,expected:block.enabled)}} label:{Image(systemName:"power").font(.title2.weight(.semibold)).foregroundStyle(block.enabled ? style.color:.gray).frame(width:48,height:48).background(block.enabled ? style.color.opacity(0.16):.clear,in:RoundedRectangle(cornerRadius:10))}.buttonStyle(.plain).disabled(!monitor.connected || monitor.busy).accessibilityLabel(block.enabled ? "Bypass block":"Activate block").accessibilityValue(block.enabled ? "On":"Off")
                     }.padding(.horizontal,16).frame(height:58).background(LinearGradient(colors:[style.color.opacity(0.30),style.color.opacity(0.08)],startPoint:.leading,endPoint:.trailing))
                     if visible.isEmpty {Spacer();Text("No named controls available for this block").foregroundStyle(.secondary);Spacer()}
                     else {
@@ -58,7 +57,7 @@ struct InlineBlockEditor:View {
                         }.padding(.horizontal,18)
                         Spacer(minLength:0)
                     }
-                    HStack {Button("Change Model",action:browse).font(.caption);Spacer();if monitor.snapshot?.dirty==true {Image(systemName:"circle.fill").font(.system(size:7)).foregroundStyle(.orange).accessibilityLabel("Unsaved changes")};PageButtons(page:$page,count:pages)}.padding(.horizontal,14).frame(height:44).background(.white.opacity(0.035))
+                    HStack {Button("Change Model",action:browse).font(.caption);Spacer();if monitor.snapshot?.dirty==true {Image(systemName:"circle.fill").font(.system(size:7)).foregroundStyle(.orange).accessibilityLabel("Unsaved changes")};PageButtons(page:$page,count:pages)}.overlay {Picker("Control view",selection:$knobView){Text("Knobs").tag(true);Text("Sliders").tag(false)}.pickerStyle(.segmented).frame(width:150).accessibilityLabel("Parameter control view")}.padding(.horizontal,14).frame(height:44).background(.white.opacity(0.035))
                 }.onChange(of:pages){_,count in page=min(page,count-1)}.background(.black).overlay(alignment:.top){Rectangle().fill(style.color.opacity(0.45)).frame(height:1)}
             } else {
                 VStack(spacing:10) {Image(systemName:"slider.horizontal.3").font(.largeTitle);Text(selection==nil ? "Select a block in the signal chain":"The block changed. Select it again.").font(.headline)}.foregroundStyle(.gray).frame(maxWidth:.infinity,maxHeight:.infinity).background(.black)

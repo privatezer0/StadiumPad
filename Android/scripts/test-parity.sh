@@ -13,3 +13,5 @@ export STADIUM_JAVA="$JAVA_HOME/bin/java" STADIUM_ANDROID_CLASSES="$TEST:$BUILD/
 "$STADIUM_JAVA" -cp "$STADIUM_ANDROID_CLASSES" com.privatezero.stadiumpad.ParityTests
 "$STADIUM_JAVA" -cp "$STADIUM_ANDROID_CLASSES" com.privatezero.stadiumpad.ConnectionHelpTests
 "${PYTHON:-python3}" -m unittest discover -s "$ROOT/Tests" -p android_parity_integration.py -v
+
+"${PYTHON:-python3}" -m unittest discover -s "$ROOT/Tests" -p block_power_integration.py -v

@@ -13,6 +13,15 @@ final class EditingTests:XCTestCase {
         XCTAssertEqual(message.values,[.int(6),.int(1),.int(11),.int(1),.int(1),.number(0.5),.int(-1)])
         XCTAssertEqual(try OSCMessage.decode(message.encode()),message)
     }
+    func testBlockPowerUsesBlockPositionWithoutModelSlot()throws {
+        let on=try EditCommand.blockEnabled(context(),true).message(id:17)
+        XCTAssertEqual(on.address,"/BlockEnableSet")
+        XCTAssertEqual(on.values,[.int(17),.int(1),.int(11),.int(1)])
+        XCTAssertEqual(try OSCMessage.decode(on.encode()),on)
+        XCTAssertEqual(try EditCommand.blockEnabled(context(slot:0),false).message(id:18).values,[.int(18),.int(1),.int(11),.int(0)])
+        let input=EditContext(presetID:11,snapshot:0,path:0,blockID:2,slot:0,modelID:42,position:0)
+        XCTAssertThrowsError(try EditCommand.blockEnabled(input,true).message(id:1))
+    }
     func testHarnessAndBooleanHaveDifferentWireShape()throws {
         let message=try EditCommand.parameter(context(),definition("b",harness:true),.bool(true)).message(id:6)
         XCTAssertEqual(message.address,"/HarnessParamValueSet");XCTAssertEqual(message.values.count,6)

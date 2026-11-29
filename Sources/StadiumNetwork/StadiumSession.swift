@@ -225,6 +225,20 @@ public actor StadiumSession {
         try await backups.retain(contentID:id,name:state.presetName,data:bytes)
         try await backups.retain(contentID:id,name:state.presetName+" (live)",data:state.rawEditBuffer)
     }
+    public func setBlockEnabled(context:EditContext,enabled:Bool,expected:Bool,backups:PresetBackupStore)async throws->DeviceSnapshot {
+        await acquire();defer{release()};try Task.checkCancellation()
+        let before=try await snapshotUnlocked(),block=try verify(context,in:before)
+        guard block.enabled==expected else{throw ProtocolError.invalid("Block power changed elsewhere. Refresh before editing.")}
+        if enabled==expected{return before}
+        try await backup(before,to:backups);try await confirmIdentity(before)
+        try EditCommand.acknowledge(await editUnlocked(.blockEnabled(context,enabled)))
+        let after=try await snapshotUnlocked(product:before.product),actual=try verify(context,in:after)
+        guard actual.enabled==enabled,before.blocks.count==after.blocks.count else{throw ProtocolError.invalid("Stadium did not confirm block power. Nothing was retried or saved.")}
+        for original in before.blocks {
+            guard let changed=after.blocks.first(where:{$0.id==original.id}),changed.blockID==original.blockID,changed.model==original.model,changed.values==original.values,changed.harnessValues==original.harnessValues,(original.path-1==context.path && original.position==context.position || changed.enabled==original.enabled) else{throw ProtocolError.invalid("Other block settings changed during power confirmation.")}
+        }
+        return after
+    }
     public func setParameter(context:EditContext,definition:ParameterDefinition,value:Value,expected:Value,backups:PresetBackupStore)async throws->DeviceSnapshot {
         let wire=try definition.validated(value);await acquire();defer{release()};try Task.checkCancellation()
         let before=try await snapshotUnlocked(),block=try verify(context,in:before)
