@@ -30,9 +30,9 @@ Current release gates to carry forward: Apple DriverKit distribution request has
 | --- | --- | --- | --- | --- | --- | --- |
 | S01 | iPad Pro | Direct USB | None | Stadium USB | Yes | Not run |
 | S02 | iPad Pro | Direct Wi-Fi | None | Stadium Wi-Fi | No | Not run |
-| S03 | iPad Pro | Full PedalBridge Bluetooth | Mac | Stadium USB | Yes | Not run |
+| S03 | iPad Pro | Full PedalBridge Bluetooth | Mac | Stadium USB | Yes | 68: 11 spare checks + actual notice/OK reconnect pass; full gate open |
 | S04 | iPad Pro | Full PedalBridge Bluetooth | Pi 5 | Stadium USB | Yes | Not run |
-| S05 | iPad Pro | Hybrid | Mac | Direct Stadium Wi-Fi + helper USB | Yes | Not run |
+| S05 | iPad Pro | Hybrid | Mac | Direct Stadium Wi-Fi + helper USB | Yes | 68: 11 spare checks pass; full gate open |
 | S06 | iPad Pro | Hybrid | Pi 5 | Direct Stadium Wi-Fi + helper USB | Yes | Not run |
 | S07 | iPad Pro | Full PedalBridge Bluetooth | Mac | Stadium Wi-Fi | No | Not run |
 | S08 | iPad Pro | Full PedalBridge Bluetooth | Pi 5 | Stadium Wi-Fi | No | Not run |
@@ -60,8 +60,8 @@ Current release gates to carry forward: Apple DriverKit distribution request has
 | S30 | 12-inch Android | Hybrid | Pi 5 | Direct Stadium Wi-Fi + helper USB | Yes | Not run |
 | S31 | 12-inch Android | Full PedalBridge Bluetooth | Mac | Stadium Wi-Fi | No | Not run |
 | S32 | 12-inch Android | Full PedalBridge Bluetooth | Pi 5 | Stadium Wi-Fi | No | Not run |
-| S33 | Apple Silicon Mac | Direct USB | None | Stadium USB | Yes | Not run |
-| S34 | Apple Silicon Mac | Direct Wi-Fi | None | Stadium Wi-Fi | No | Not run |
+| S33 | Apple Silicon Mac | Direct USB | None | Stadium USB | Yes | 68: real knob/bar spare + notice/OK reconnect pass; full gate open |
+| S34 | Apple Silicon Mac | Direct Wi-Fi | None | Stadium Wi-Fi | No | 68: scoped discovery/live read pass; initial permission case open |
 | S35 | Apple Silicon Mac | Full PedalBridge Bluetooth | Mac | Stadium USB | Yes | Not run |
 | S36 | Apple Silicon Mac | Full PedalBridge Bluetooth | Pi 5 | Stadium USB | Yes | Not run |
 | S37 | Apple Silicon Mac | Hybrid | Mac | Direct Stadium Wi-Fi + helper USB | Yes | Not run |

@@ -10,14 +10,15 @@ import StadiumNetwork
     func acknowledgeError(){errorText=nil;let retry=reconnectAfterNotice;reconnectAfterNotice=nil;retry?()}
     func watchOfficialEditor()async {
         while !Task.isCancelled {
-            if (connected || connecting),OfficialEditor.running(){interruptForEditor()}
+            let anotherEditor=await OfficialEditor.refresh()
+            if (connected || connecting),anotherEditor {interruptForEditor()}
             do{try await Task.sleep(for:.milliseconds(500))}catch{return}
         }
     }
     private func interruptForEditor(_ detail:String?=nil){
-        let host=currentHost,port=currentPort,route=connectionRoute,pair=activeBridgePair
+        let host=currentHost,port=currentPort,route=connectionRoute,pair=activeBridgePair,interface=currentNetworkInterface
         stop(reason:"editor handoff")
-        reconnectAfterNotice={ [weak self] in self?.connect(host:host,port:port,route:route,bridgePair:pair) }
+        reconnectAfterNotice={ [weak self] in self?.connect(host:host,port:port,route:route,interface:interface,bridgePair:pair) }
         status=detail ?? "StadiumPad released the pedal for another editor."
         errorText=StadiumConnectionHelp.editorConflict
     }
@@ -81,6 +82,7 @@ import StadiumNetwork
     @Published var focusedBlock:StadiumBlockFocus?
     private(set) var focusedPresetID:Int?
     private(set) var selectionRememberedAt=Date.distantPast
+    private var currentNetworkInterface:NWInterface?
     private var currentPort:UInt16=2001
     @Published var presets:[PresetSlot]=[]
     @Published var presetFolders:[PresetFolder]=[]
@@ -139,7 +141,7 @@ import StadiumNetwork
     func blockName(_ block:SignalBlock)->String {catalog[String(block.model)]?.name ?? names[String(block.model)] ?? "Effect block \(block.position)"}
     func connect(host:String,port:UInt16=2001,route:StadiumConnectionRoute = .automatic,interface:NWInterface?=nil,bridgePair:PedalBridgePair?=nil) {
         guard !busy else{return}
-        stop(reason:"new connection");activeBridgePair=bridgePair;connectionRoute=route;connectionID=UUID();currentHost=host;currentPort=port;snapshot=nil;presets=[];presetFolders=[];factoryPresets=[];libraryEntries=[:];stompProperties=[:];commandProperties=[:];globalEQ=nil;lastCopy=nil;lastAction=nil
+        stop(reason:"new connection");activeBridgePair=bridgePair;connectionRoute=route;connectionID=UUID();currentHost=host;currentPort=port;currentNetworkInterface=interface;snapshot=nil;presets=[];presetFolders=[];factoryPresets=[];libraryEntries=[:];stompProperties=[:];commandProperties=[:];globalEQ=nil;lastCopy=nil;lastAction=nil
         if OfficialEditor.running(){interruptForEditor();return}
         let token=UUID();generation=token
         lastEvent=nil;let current=StadiumSession();session=current;connecting=true;status="Connecting…"
@@ -604,9 +606,9 @@ import StadiumNetwork
         if error.localizedDescription.localizedCaseInsensitiveContains("Helix Stadium is open") || error.localizedDescription.localizedCaseInsensitiveContains("Another editor is using Stadium") {
             interruptForEditor();report();return
         }
-        let host=currentHost,port=currentPort,route=connectionRoute,pair=activeBridgePair
+        let host=currentHost,port=currentPort,route=connectionRoute,pair=activeBridgePair,interface=currentNetworkInterface
         stop(reason:"connection interrupted")
-        reconnectAfterNotice={ [weak self] in self?.connect(host:host,port:port,route:route,bridgePair:pair) }
+        reconnectAfterNotice={ [weak self] in self?.connect(host:host,port:port,route:route,interface:interface,bridgePair:pair) }
         status="The Stadium connection ended."
         if let native=error as? ProtocolError,case .localNetworkDenied=native {errorText=StadiumConnectionHelp.message(for:route,localNetworkBlocked:true)}
         else {errorText=StadiumConnectionHelp.message(for:route)}
@@ -631,9 +633,54 @@ struct StadiumDevice:Identifiable {var id:String;var host:String;var port:UInt16
     private let serviceType:String
     private var pending:[NetService]=[]
     private var timer:Task<Void,Never>?
+    private var wifiBrowser:NWBrowser?
+    private var wifiResolutions:[String:NWConnection]=[:]
+    private var searchID=UUID()
     init(serviceType:String="_stadiumserver._tcp.") {self.serviceType=serviceType;super.init();browser.delegate=self}
-    func search() {stop();devices=[];error=nil;searching=true;browser.searchForServices(ofType:serviceType,inDomain:"local.");timer=Task {try? await Task.sleep(for:.seconds(6));if !Task.isCancelled {stop()}}}
-    func stop() {timer?.cancel();timer=nil;browser.stop();for service in pending {service.stop()};pending=[];searching=false}
+    func search() {
+        stop();devices=[];error=nil;searching=true
+        if serviceType=="_stadiumserver._tcp." {searchWiFi()}
+        else {browser.searchForServices(ofType:serviceType,inDomain:"local.")}
+        timer=Task {try? await Task.sleep(for:.seconds(6));if !Task.isCancelled {stop()}}
+    }
+    func stop() {
+        searchID=UUID();timer?.cancel();timer=nil;browser.stop()
+        wifiBrowser?.cancel();wifiBrowser=nil
+        for connection in wifiResolutions.values {connection.cancel()};wifiResolutions=[:]
+        for service in pending {service.stop()};pending=[];searching=false
+    }
+    private func searchWiFi() {
+        // A pedal can advertise the same hostname over USB and Wi-Fi. Resolve
+        // the service on Wi-Fi and retain that verified numeric endpoint instead
+        // of resolving its hostname again later through a different interface.
+        let token=searchID,parameters=NWParameters.tcp
+        parameters.requiredInterfaceType = .wifi
+        let finder=NWBrowser(for:.bonjour(type:"_stadiumserver._tcp",domain:"local."),using:parameters)
+        finder.browseResultsChangedHandler={[weak self] results,_ in Task{@MainActor in
+            guard let self,self.searchID==token else{return}
+            for result in results {
+                guard case .service(let name,_,_,_)=result.endpoint,self.wifiResolutions[name]==nil else{continue}
+                let settings=NWParameters.tcp;settings.requiredInterfaceType = .wifi
+                if let interface=result.interfaces.first(where:{$0.type == .wifi}) {settings.requiredInterface=interface}
+                let connection=NWConnection(to:result.endpoint,using:settings);self.wifiResolutions[name]=connection
+                connection.stateUpdateHandler={[weak self,weak connection] state in Task{@MainActor in
+                    guard let self,self.searchID==token,let connection else{return}
+                    if case .ready=state,let path=connection.currentPath,path.usesInterfaceType(.wifi),case .hostPort(let host,let port)=path.remoteEndpoint {
+                        let interface=result.interfaces.first(where:{$0.type == .wifi}) ?? path.availableInterfaces.first(where:{$0.type == .wifi})
+                        let device=StadiumDevice(id:name,host:String(describing:host),port:port.rawValue,interface:interface)
+                        if !self.devices.contains(where:{$0.id==name}) {self.devices.append(device)}
+                        connection.cancel()
+                    }
+                }}
+                connection.start(queue:.global(qos:.userInitiated))
+            }
+        }}
+        finder.stateUpdateHandler={[weak self] state in Task{@MainActor in
+            guard let self,self.searchID==token else{return}
+            if case .failed=state {self.error="Search was unavailable. Allow Local Network access in Settings or enter your Stadium's address.";self.stop()}
+        }}
+        wifiBrowser=finder;finder.start(queue:.global(qos:.userInitiated))
+    }
     func netServiceBrowser(_ browser:NetServiceBrowser,didFind service:NetService,moreComing:Bool) {pending.append(service);service.delegate=self;service.resolve(withTimeout:4)}
     func netServiceDidResolveAddress(_ sender:NetService) {
         guard let host=sender.hostName,sender.port>0,sender.port<65535 else{return}

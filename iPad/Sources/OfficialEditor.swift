@@ -1,29 +1,35 @@
 import Foundation
 #if targetEnvironment(macCatalyst)
-import Darwin
+import XPC
 #endif
 
-/// Public macOS process APIs, executable paths only; no arguments or app control.
-enum OfficialEditor {
-    static func running() -> Bool {
+/// A sandboxed native Mac service queries NSRunningApplication. The service has
+/// no pedal, file, network or app-control capabilities; only a boolean reply.
+@MainActor enum OfficialEditor {
+    private static var detected=false
+    static func running()->Bool {detected}
+    static func refresh()async->Bool {
         #if targetEnvironment(macCatalyst)
-        guard let library=dlopen("/usr/lib/libproc.dylib",RTLD_LAZY),
-              let listSymbol=dlsym(library,"proc_listallpids"),let pathSymbol=dlsym(library,"proc_pidpath") else{return false}
-        defer{dlclose(library)}
-        typealias List = @convention(c) (UnsafeMutableRawPointer?,Int32)->Int32
-        typealias Path = @convention(c) (Int32,UnsafeMutableRawPointer?,UInt32)->Int32
-        let list=unsafeBitCast(listSymbol,to:List.self),path=unsafeBitCast(pathSymbol,to:Path.self)
-        let count=Int(list(nil,0))+128
-        guard count>128,count<1_000_000 else{return false}
-        var pids=[Int32](repeating:0,count:count)
-        let found=pids.withUnsafeMutableBytes{Int(list($0.baseAddress,Int32($0.count)))}
-        guard found>0 else{return false}
-        for pid in pids.prefix(min(found,count)) where pid>0 {
-            var bytes=[CChar](repeating:0,count:4096)
-            let length=bytes.withUnsafeMutableBytes{path(pid,$0.baseAddress,UInt32($0.count))}
-            if length>0,String(cString:bytes).hasSuffix("/Helix Stadium.app/Contents/MacOS/Helix Stadium"){return true}
+        let queue=DispatchQueue(label:"stadium.editor-observer")
+        let service=xpc_connection_create((Bundle.main.bundleIdentifier ?? "")+".EditorObserver",queue)
+        let result:Bool=await withCheckedContinuation { continuation in
+            var finished=false
+            func finish(_ value:Bool) {
+                guard !finished else{return};finished=true;continuation.resume(returning:value)
+            }
+            xpc_connection_set_event_handler(service){_ in Task{@MainActor in finish(false)}}
+            xpc_connection_resume(service)
+            let request=xpc_dictionary_create(nil,nil,0)
+            xpc_dictionary_set_string(request,"query","editor-running")
+            xpc_connection_send_message_with_reply(service,request,queue){reply in
+                let value=xpc_get_type(reply)==XPC_TYPE_DICTIONARY && xpc_dictionary_get_bool(reply,"running")
+                Task{@MainActor in finish(value)}
+            }
+            Task{@MainActor in try? await Task.sleep(for:.seconds(2));finish(false)}
         }
-        #endif
+        xpc_connection_cancel(service);detected=result;return result
+        #else
         return false
+        #endif
     }
 }

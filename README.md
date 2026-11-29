@@ -1,3 +1,13 @@
+## Apple update validation
+
+Generate/build the full target with your signing team, then run
+`python3 Scripts/validate_apple_bundle.py /path/to/StadiumPad.app --build BUILD`
+before installing or packaging it. The iPad default update identity is
+`com.privatezero.stadiumremote`; contributors with a separate iPad ID can set
+`STADIUMPAD_BUNDLE_ID` and validate with `--identifier YOUR_ID`. Keep an existing
+installation's identity to retain its settings. Mac builds include the native,
+sandboxed editor-observer service automatically; retain it when packaging.
+
 ## Block power and control placement — Apple63 / Android1.3.7(17)
 
 StadiumPad places the remembered Knobs/Sliders selector at the bottom center of

@@ -55,3 +55,9 @@ a direct LAN path. Hybrid fallback makes a fresh connection; uncertain edits nev
 replay. Display Hybrid/Full PedalBridge badges rather than a generic Bluetooth icon.
 Remember helper and mode without opening startup settings. Pending presentation and
 unsent gesture coalescing never replace native context, backup or readback checks.
+
+Before installing or mirroring an Apple build, run Scripts/validate_apple_bundle.py
+against the actual artifact and requested build. Preserve the established iPad
+update identity; never substitute an example bundle ID. Mac validation includes
+the sandboxed native editor observer. Do not remove it or relax the sandbox to
+make process detection work. Physical handoff/OK readback remains required.

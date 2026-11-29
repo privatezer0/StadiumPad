@@ -14,4 +14,12 @@ sig=subprocess.check_output(['codesign','--display','--verbose=4',str(app)],stde
 assert 'runtime' in sig,'Mac hardened runtime missing'
 for name in ['CommandCatalog.json','ModelNames.json','ParameterCatalog.json']:
  assert (app/'Contents/Resources'/name).stat().st_size>2,'Full editor catalog missing'
-print('Full Mac Catalyst app signature, runtime, network/Bluetooth/USB/file capabilities and editor resources verified.')
+
+observer=app/'Contents/XPCServices/StadiumEditorObserver.xpc'
+observer_info=plistlib.loads((observer/'Contents/Info.plist').read_bytes())
+assert observer_info['CFBundleIdentifier']==info['CFBundleIdentifier']+'.EditorObserver','Wrong observer service identity'
+assert observer_info['CFBundleExecutable']=='StadiumEditorObserver','Missing native observer executable'
+subprocess.run(['codesign','--verify','--strict',str(observer)],check=True)
+raw=subprocess.check_output(['codesign','-d','--entitlements',':-',str(observer)],stderr=subprocess.DEVNULL)
+assert plistlib.loads(raw)=={'com.apple.security.app-sandbox':True},'Observer must remain sandboxed without device, network or file permissions'
+print('Full Mac Catalyst signature, capabilities, editor resources and sandboxed read-only observer verified.')

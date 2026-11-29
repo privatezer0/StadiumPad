@@ -570,10 +570,9 @@ private struct PresetFolderHarness:View {
     guard let helper=chosen else{record(["stage":"discovery","helpers":hub.helpers.count,"message":hub.message]);return}
     do {
         record(["stage":"opening Bluetooth"])
-        let pair=try await PedalBridgeConnection.automaticBluetooth(helper);try settings.configure(pair)
+        let pair=try await PedalBridgeConnection.automaticBluetooth(helper)
         let helperSettings=try await PedalBridgeConnection.settings(pair)
         let route:StadiumConnectionRoute=ProcessInfo.processInfo.arguments.contains("--verify-hybrid") ? .hybrid:.bridge
-        UserDefaults.standard.set(route.rawValue,forKey:"stadiumConnectionRoute")
         record(["stage":"reading native state"]);monitor.connect(host:pair.host,route:route,bridgePair:pair)
         for _ in 0..<240 {if monitor.connected && monitor.snapshot != nil {break};try? await Task.sleep(for:.milliseconds(250))}
         if route == .hybrid {try await Task.sleep(for:.seconds(3))}

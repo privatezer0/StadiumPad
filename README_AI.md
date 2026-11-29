@@ -1,3 +1,48 @@
+## Mac/iPad 68: live route and preservation checks — November 28, 2026
+
+Build68 corrects two Mac connection problems found on actual hardware. Stadium
+Wi-Fi discovery resolves the advertised service on its Wi-Fi interface and keeps
+that numeric endpoint, avoiding an ambiguous hostname advertised over both USB
+and Wi-Fi. Error/official-editor reconnects retain the selected interface as well
+as host, port, route and helper; the old retry lost the USB interface.
+
+The sandboxed Catalyst app cannot enumerate processes with libproc. A small,
+embedded, sandboxed macOS XPC service now queries native NSRunningApplication and
+returns only whether the editor is open. It has no device, network, file or app
+control permissions. The app uses public C XPC APIs available to Catalyst; it does
+not call unavailable AppKit/NSXPCConnection APIs from Catalyst or weaken the sandbox.
+Actual Mac USB: live grid/Matrix availability, knob and thick-bar gestures on a
+new empty spare, generic conflict notice, official editor priority, then successful
+OK reconnect all passed. Final raw original tone bytes, location, scene, clean
+state, saved original bytes, EQ and Matrix match their pre-test values.
+
+Actual iPad → Bluetooth → Mac PedalBridge → Stadium USB: Full and Hybrid each
+passed11 spare-only native checks (power, parameter, restore, save only the new
+spare, existing preset references, complete original tone and saved bytes). Hybrid
+used direct Wi-Fi editing and the helper's USB Matrix availability. Short read
+benchmarks were462ms batched Full and262ms Hybrid; these are state-read timings,
+not complete edit latency or an overnight stability claim. Three new test spares
+remain; no existing saved preset was overwritten.
+
+Packaging correction: owner iPad builds65→68 now update the original
+`com.privatezero.stadiumremote` app. Builds using `com.example.stadiumpad` had
+installed a second app instead. The duplicate's complete container was backed up;
+its Documents folder was empty and the unintended duplicate was removed. A new pre-install validator checks the requested
+build/identity, nonempty exact current resources and code signature; Mac validation
+also requires the signed, minimally entitled observer. Six validator tests pass.
+The DEBUG Bluetooth qualification no longer changes the user's saved helper/mode.
+
+Actual iPad Full PedalBridge official-editor handoff also passed XCTest: the
+notice appeared, the helper released Stadium, and the test tapped OK after the
+other editor closed. A fresh connection and unchanged complete native tone were
+independently recorded. The normal full Release app is restored after tests.
+
+Remaining: a first Mac Wi-Fi attempt after background launch can report a local
+network denial even though OK reconnect works; do not mark that permission/startup
+case fixed. This run does not qualify every Matrix/EQ edit, long soaks, cable-loss,
+regular iPad, Android, every helper/route or distribution. QCPad DriverKit approval
+and full beta gates remain separate. No new TestFlight upload in this run.
+
 ## Network-denial classification — Apple67, November28,2026
 
 WireSocket observes denied paths directly and preserves that diagnosis through
