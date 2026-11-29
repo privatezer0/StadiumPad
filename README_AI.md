@@ -750,3 +750,15 @@ its live-Pi validation. Current iPad state reads over USB still average roughly
 0.6–0.7sec. The optimized build has not demonstrated an action-latency improvement;
 full preset/model/reorder response remains pending owner feedback. No live preset,
 parameter, mixer or save write was performed during this qualification.
+
+
+## Mac capability validation — November 28, 2026
+
+The generated Mac Catalyst target now declares sandbox, hardened runtime, outgoing
+network, Bluetooth, USB and user-selected file capabilities separately from iPad.
+`python3 Scripts/validate_mac_app.py /path/to/StadiumPad.app` validates the actual
+signed bundle, required editor resources, hardened runtime and entitlements, and
+rejects unnecessary microphone/location capabilities. Release64 artifact passes.
+This checks packaging; it does not prove hardware editing. Live Mac connection
+qualification remains blocked by pending macOS privacy authorization. No global
+privacy reset or studio audio changes were made.

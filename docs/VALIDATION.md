@@ -859,3 +859,15 @@ claimed. Automatic tester notification is disabled; no invitations/manual tester
 notifications were sent. Prior approved builds remain unchanged. Existing 73 Swift,
 69 integration (3 existing skips), 12 EQ loopback and 13 native iPad checks remain the
 implementation validation; no new runtime behavior changed in this upload task.
+
+
+## Mac capability validation — November 28, 2026
+
+The generated Mac Catalyst target now declares sandbox, hardened runtime, outgoing
+network, Bluetooth, USB and user-selected file capabilities separately from iPad.
+`python3 Scripts/validate_mac_app.py /path/to/StadiumPad.app` validates the actual
+signed bundle, required editor resources, hardened runtime and entitlements, and
+rejects unnecessary microphone/location capabilities. Release64 artifact passes.
+This checks packaging; it does not prove hardware editing. Live Mac connection
+qualification remains blocked by pending macOS privacy authorization. No global
+privacy reset or studio audio changes were made.
