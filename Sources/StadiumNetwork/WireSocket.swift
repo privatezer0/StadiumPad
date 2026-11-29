@@ -74,7 +74,7 @@ actor WireSocket {
         guard let c=connection else{throw ProtocolError.closed};let gate=Gate<Void>()
         try await withCheckedThrowingContinuation {(continuation:CheckedContinuation<Void,Error>) in
             c.stateUpdateHandler={state in
-                switch state {case .ready:gate.finish{continuation.resume()};case .failed(let e):gate.finish{continuation.resume(throwing:e)};case .cancelled:gate.finish{continuation.resume(throwing:ProtocolError.closed)};default:break}
+                switch state {case .ready:gate.finish{continuation.resume()};case .failed(let e):gate.finish{continuation.resume(throwing:e)};case .waiting where c.currentPath?.unsatisfiedReason == .localNetworkDenied:gate.finish{c.cancel();continuation.resume(throwing:ProtocolError.localNetworkDenied)};case .cancelled:gate.finish{continuation.resume(throwing:ProtocolError.closed)};default:break}
             }
             c.start(queue:queue)
             queue.asyncAfter(deadline:.now()+5){gate.finish{c.cancel();continuation.resume(throwing:ProtocolError.timeout)}}

@@ -1,3 +1,32 @@
+## 2026-11-28 — Standalone Android Wi-Fi and Mac recovery
+
+Android 1.3.7(17) connected through on-tablet discovery in explicit Wi-Fi mode.
+The green Wi-Fi badge, current native grid/library, disabled Matrix control and
+plain USB-required explanation were observed through the actual tablet viewer.
+A separate explicit Wi-Fi hardware run passed 14 spare-only checks, including
+power/Bass writes and restoration, prior saved references, full original native
+state, saved native bytes and fresh reconnect. Identity matched the selected helper
+before opening any spare; the editing session itself had no helper or Matrix lease.
+The test restores the original direct route correctly rather than creating a bridge
+session with a Wi-Fi label. Raw addresses/IDs/preset files remain private.
+
+Mac64 launches with all connection choices and the revised recovery alert. Choosing
+**Connection settings** leaves the failed connection stopped and opens preferences,
+without racing an automatic reconnect. Original Mac test preferences were restored.
+The network path is currently blocked on this Mac: Network.framework explicitly
+reports `Local network prohibited`, while a separate native discovery/TCP check
+reaches Stadium over the same Wi-Fi interface. StadiumPad is absent from the OS Local
+Network permission list. Removing registrations for two duplicate development
+copies did not resolve it; files, presets and privacy caches were not deleted.
+No SIP/firewall/privacy protection was disabled. The exact underlying OS identity/
+privacy cause is not established; this is **not** a passed Mac Wi-Fi/Hybrid gate.
+
+The transport now recognizes Network.framework's explicit local-network denial and
+provides permission instructions instead of suggesting a pedal restart. The normal
+network/cable/helper errors and confirmed official-editor notice remain distinct.
+115 Swift tests pass; current full iPad/Mac Release64 builds succeed. Bluetooth Mac
+helper checks remain separate from this LAN restriction.
+
 ## 2026-11-28 — iPad helper routes and connection recovery
 
 Current iPad native checks passed on both Full PedalBridge and true Hybrid through

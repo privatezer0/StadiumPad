@@ -6,6 +6,7 @@ import StadiumNetwork
 
 @MainActor final class StadiumMonitor:ObservableObject {
     private var reconnectAfterNotice:(()->Void)?
+    func chooseConnectionAfterError(){reconnectAfterNotice=nil;errorText=nil;stop(reason:"choose connection after error")}
     func acknowledgeError(){errorText=nil;let retry=reconnectAfterNotice;reconnectAfterNotice=nil;retry?()}
     func watchOfficialEditor()async {
         while !Task.isCancelled {
@@ -607,7 +608,8 @@ import StadiumNetwork
         stop(reason:"connection interrupted")
         reconnectAfterNotice={ [weak self] in self?.connect(host:host,port:port,route:route,bridgePair:pair) }
         status="The Stadium connection ended."
-        errorText=StadiumConnectionHelp.message(for:route)
+        if let native=error as? ProtocolError,case .localNetworkDenied=native {errorText=StadiumConnectionHelp.message(for:route,localNetworkBlocked:true)}
+        else {errorText=StadiumConnectionHelp.message(for:route)}
         report()
     }
     private func report() {

@@ -1,6 +1,13 @@
 import XCTest
 @testable import StadiumProtocol
 final class ConnectionHelpTests:XCTestCase {
+    func testLocalNetworkDenialDoesNotBlameThePedal() {
+        let message=StadiumConnectionHelp.message(for:.wifi,localNetworkBlocked:true)
+        XCTAssertTrue(message.contains("Privacy & Security → Local Network"))
+        XCTAssertTrue(message.contains("not listed"))
+        XCTAssertFalse(message.contains("restart Stadium"))
+        XCTAssertEqual(ProtocolError.localNetworkDenied.errorDescription,"Local network access is blocked by the operating system.")
+    }
     func testRecoveryMatchesTransportAndDoesNotAssertAnotherEditor() {
         for route in StadiumConnectionRoute.allCases {
             let message=StadiumConnectionHelp.message(for:route)

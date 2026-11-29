@@ -3,7 +3,10 @@ import Foundation
 /// Recovery instructions for an interrupted transport; never expose raw addresses
 /// or claim another editor is running unless its presence was actually confirmed.
 public enum StadiumConnectionHelp {
-    public static func message(for route:StadiumConnectionRoute)->String {
+    public static func message(for route:StadiumConnectionRoute,localNetworkBlocked:Bool=false)->String {
+        if localNetworkBlocked {
+            return "StadiumPad is blocked from accessing your local network.\n\nOn iPad, open Settings → Privacy & Security → Local Network and allow StadiumPad. On Mac, use System Settings → Privacy & Security → Local Network.\n\nIf StadiumPad is not listed, close and reopen the app and try again. This permission must be available before network editing can connect.\n\nTap OK to reconnect, or choose Connection settings. Interrupted changes will not be sent again."
+        }
         let guidance:String
         switch route {
         case .usb:

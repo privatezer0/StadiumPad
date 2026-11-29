@@ -1,8 +1,8 @@
 import Foundation
 
 public enum ProtocolError:Error,LocalizedError {
-    case invalid(String), closed, timeout
-    public var errorDescription:String? {switch self {case .invalid(let s):return s;case .closed:return "The Stadium connection closed.";case .timeout:return "The Stadium did not respond in time."}}
+    case invalid(String), closed, timeout, localNetworkDenied
+    public var errorDescription:String? {switch self {case .invalid(let s):return s;case .closed:return "The Stadium connection closed.";case .timeout:return "The Stadium did not respond in time.";case .localNetworkDenied:return "Local network access is blocked by the operating system."}}
 }
 public indirect enum Value:Equatable,Sendable {
     case null,bool(Bool),int(Int64),number(Double),string(String),binary(Data),array([Value]),object([String:Value])

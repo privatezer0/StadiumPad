@@ -22,9 +22,9 @@ public final class TransportAcceptanceInstrumentation extends Instrumentation {
   activity=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
   report=new File(activity.getExternalFilesDir(null),"transport-acceptance.json");
   PedalBridge.Pair pair=activity.bridgeStore.pair;require(pair!=null&&BluetoothBridge.bluetooth(pair),"Select the intended Bluetooth PedalBridge before testing");
-  String savedRoute=activity.connectionRoute;runOnMainSync(()->activity.monitor.stop());
-  try{activity.monitor.worker.submit(()->{try{if("true".equals(args.getString("inspect")))inspect(pair);else for(String route:new String[]{"bridge","hybrid"})runRoute(pair,route);return null;}catch(Exception e){throw new RuntimeException(e);}}).get(420,TimeUnit.SECONDS);code=-1;}
-  finally{runOnMainSync(()->activity.monitor.connectBridge(pair,savedRoute));}
+  String savedRoute=activity.connectionRoute,savedHost=activity.monitor.host;int savedPort=activity.monitor.preferences.getInt("port",2001);runOnMainSync(()->activity.monitor.stop());
+  try{activity.monitor.worker.submit(()->{try{if("true".equals(args.getString("inspect")))inspect(pair);else {String only=args.getString("route");require(only==null||only.equals("wifi"),"Unsupported test route");for(String route:only==null?new String[]{"bridge","hybrid"}:new String[]{only})runRoute(pair,route);}return null;}catch(Exception e){throw new RuntimeException(e);}}).get(420,TimeUnit.SECONDS);code=-1;}
+  finally{runOnMainSync(()->{if(ConnectionHelp.bridge(savedRoute))activity.monitor.connectBridge(pair,savedRoute);else activity.monitor.connect(savedHost,savedPort,savedRoute);});}
  }catch(Throwable e){failure=e.toString();code=0;}
  finally{try{Map<String,Object> out=map("checks",checks,"failure",failure,"passed",code==-1);atomic(report,new JSONObject(out).toString().getBytes("UTF-8"));}catch(Exception ignored){}result.putString("checks",new JSONArray(checks).toString());if(failure!=null)result.putString("failure",failure);finish(code,result);}}
  void inspect(PedalBridge.Pair pair)throws Exception{
@@ -39,16 +39,29 @@ public final class TransportAcceptanceInstrumentation extends Instrumentation {
    check(!current.dirty,"Inspection: original clean state preserved");
   }finally{s.close();}
  }
- Session open(PedalBridge.Pair pair,String route)throws Exception{Session s=new Session(new File(activity.getFilesDir(),"Transport Acceptance Backups"));if(route.equals("hybrid"))s.connectHybrid(activity,pair);else s.connect(pair.host,2001,pair,null);Thread events=new Thread(()->{try{while(!s.closed)s.event();}catch(Exception ignored){}});events.setDaemon(true);events.start();return s;}
+ Session open(PedalBridge.Pair pair,String route)throws Exception{
+  File dir=new File(activity.getFilesDir(),"Transport Acceptance Backups");Session s=new Session(dir);
+  if(route.equals("wifi")){
+   PedalBridge.Connection identity=new PedalBridge.Connection(pair);boolean matched=false;
+   for(HybridDiscovery.Endpoint endpoint:HybridDiscovery.find(activity)){
+    Session candidate=new Session(dir);try{candidate.connect(endpoint.host,endpoint.port,null,PedalBridge.directNetwork(activity,"wifi"));State state=candidate.snapshot();require(PedalBridge.hash(s(get(state.product,"host","snum")).trim().getBytes("UTF-8")).equals(identity.device),"Different Stadium");s=candidate;matched=true;break;}catch(Exception e){candidate.close();}
+   }
+   require(matched,"No direct Wi-Fi Stadium matched the selected helper identity");
+  }else if(route.equals("hybrid"))s.connectHybrid(activity,pair);else s.connect(pair.host,2001,pair,null);
+  final Session active=s;Thread events=new Thread(()->{try{while(!active.closed)active.event();}catch(Exception ignored){}});events.setDaemon(true);events.start();return active;
+ }
  Map<Integer,String> inventory(Session s)throws Exception{Map<Integer,String> rows=new TreeMap<>();for(Object r:s.container(-2)){int id=n(get(r,"cid_"));if(id>0&&n(get(r,"type"))==2)rows.put(id,hash(MP.encode(r)));}return rows;}
  void runRoute(PedalBridge.Pair pair,String route)throws Exception{
   Session s=open(pair,route);State original=null;int spare=0;Map<Integer,String> beforeInventory=null;byte[] saved=null;String stage="connect";
   try{
    original=s.snapshot();check(original.blocks.size()>0,route+": actual pedal grid read");
-   check(s.matrixRoute()!=null&&s.matrixRoute().matrix,route+": USB Matrix capability verified");
-   check(arr(get(s.property("server.mixer.state"),"lyrs")).size()==3,route+": three real Matrix outputs readable");
-   if(route.equals("bridge"))check(s.bridge!=null&&!s.hybridDirect,route+": full helper path forced");
-   else check(s.hybridDirect&&s.bridge==null&&s.matrixBridge!=null,route+": direct Wi-Fi editor plus USB Matrix helper lease");
+   if(route.equals("wifi"))check(s.bridge==null&&!s.hybridDirect&&s.matrixRoute()==null,route+": direct editor has no helper or Matrix lease");
+   else{
+    check(s.matrixRoute()!=null&&s.matrixRoute().matrix,route+": USB Matrix capability verified");
+    check(arr(get(s.property("server.mixer.state"),"lyrs")).size()==3,route+": three real Matrix outputs readable");
+    if(route.equals("bridge"))check(s.bridge!=null&&!s.hybridDirect,route+": full helper path forced");
+    else check(s.hybridDirect&&s.bridge==null&&s.matrixBridge!=null,route+": direct Wi-Fi editor plus USB Matrix helper lease");
+   }
    check(!original.dirty,route+": clean source; unsaved owner edits will not be discarded");
    beforeInventory=inventory(s);saved=s.stored(original.id);s.backup(original);
    final int originalID=original.id,originalScene=original.scene;
