@@ -1,3 +1,28 @@
+## 2026-11-28 — Android Full PedalBridge and Hybrid hardware regression
+
+StadiumPad Android 1.3.7 (17), current Pi helper and actual Stadium USB:
+32 acceptance checks passed on newly verified empty spare presets. Full mode was
+forced even with Wi-Fi available. Hybrid was verified as the tablet's direct
+Stadium Wi-Fi editor plus the same helper's USB Matrix lease; fallback was not
+counted as Hybrid. Both modes read all three Matrix outputs, toggled/restored amp
+power, changed/restored Bass, saved only their new spare, retained every existing
+saved reference, and restored original location, scene, clean state, complete
+native settings and byte-identical original saved preset. Fresh reconnect passed.
+No Matrix levels, global settings, existing saved presets or studio audio changed.
+
+The native restoration comparison retains all fields and IDs. Only controller
+`trgs` and its flat `ctm_.stid` index are sorted after uniqueness/membership checks:
+Stadium can reorder these tables on recall. Immediately after a Hybrid recall,
+one read briefly retained an old bypass value; bounded subsequent **reads only**
+confirmed complete restoration. No load/edit is replayed during this settling
+check. An initial mismatch retains private before/after evidence. The test reports
+in-progress checks durably and refuses an unsaved source. Raw preset files and
+helper identity remain private and are not committed.
+
+This qualifies representative native operations and reconnect, not every touch
+control, Matrix write, error path or a full cross-platform release. Direct USB on
+Android and current iOS/Mac modes remain separate gates.
+
 ## Bar sliders and editor handoff — November28,2026
 
 112Swift tests,815Java parity checks and8transaction loopbacks pass. Signed iPad,

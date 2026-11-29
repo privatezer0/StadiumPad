@@ -1,0 +1,6 @@
+package com.privatezero.stadiumpad;
+import java.util.*;import static com.privatezero.stadiumpad.Data.*;
+public final class NativeReadbackTests {
+ static byte[] fixture(boolean reverse,boolean changed,boolean duplicate)throws Exception{Object a=map("id__",1,"eID_",3,"unknown",map("keep",17)),b=map("id__",duplicate?1:2,"eID_",changed?9:4);List<Object> targets=new ArrayList<>(Arrays.asList(a,b)),index=new ArrayList<>(Arrays.asList(1,2));if(reverse){Collections.reverse(targets);Collections.reverse(index);}return MP.encode(map("sfg_",map("unchanged",42),"cg__",map("entt",map("trgs",targets,"ctm_",map("stid",index)))));}
+ public static void main(String[] args)throws Exception{require(NativeReadback.equivalent(fixture(false,false,false),fixture(true,false,false)),"Target table order is immaterial");require(!NativeReadback.equivalent(fixture(false,false,false),fixture(true,true,false)),"Changed target ID must fail");try{NativeReadback.equivalent(fixture(false,false,false),fixture(false,false,true));throw new AssertionError("Duplicate IDs must fail");}catch(java.io.IOException expected){}System.out.println("Native target ordering, unknown-field retention and duplicate/mutation rejection pass.");}
+}

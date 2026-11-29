@@ -1,3 +1,8 @@
+Current 2026-11-28: Android Full/Hybrid representative actual hardware regression
+passed (32 checks; spare-only writes and complete restoration). See VALIDATION.
+QCPad remains physically on iPad; do not move cables. Current release checklist is
+in central Handoff session 2026-11-28-beta-release-qualification. No beta-ready claim.
+
 ## Block power and control placement — Apple63 / Android1.3.7(17)
 
 StadiumPad places the remembered Knobs/Sliders selector at the bottom center of
