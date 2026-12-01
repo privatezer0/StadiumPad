@@ -28,11 +28,11 @@ public final class PedalBridgeConnection:@unchecked Sendable {
         }catch{await socket.close();throw error}
     }
 
-    public static func settings(_ storedPair:PedalBridgePair,action:String="status",ssid:String?=nil,password:String?=nil,enabled:Bool?=nil)async throws->[String:Any] {
+    public static func settings(_ storedPair:PedalBridgePair,action:String="status",ssid:String?=nil,password:String?=nil,enabled:Bool?=nil,name:String?=nil,username:String?=nil,sshPassword:String?=nil,country:String?=nil)async throws->[String:Any] {
         let pair=try await refreshed(storedPair)
-        guard ["status","scan","connect","restart","dashboard"].contains(action) else{throw ProtocolError.invalid("Unsupported PedalBridge setting.")}
+        guard ["status","scan","connect","restart","dashboard","rename","sshSetup"].contains(action) else{throw ProtocolError.invalid("Unsupported PedalBridge setting.")}
         var request:[String:Any]=["protocol":1,"token":pair.token,"channel":"settings","action":action]
-        if let ssid {request["ssid"]=ssid};if let password {request["password"]=password};if let enabled {request["enabled"]=enabled}
+        if let ssid {request["ssid"]=ssid};if let password {request["password"]=password};if let enabled {request["enabled"]=enabled};if let name {request["name"]=name};if let username {request["username"]=username};if let sshPassword {request["sshPassword"]=sshPassword};if let country {request["country"]=country}
         let socket=WireSocket(host:pair.host,port:pair.port,trace:nil,bridgePair:pair,bridgeRequest:request)
         do {try await socket.start();let result=await socket.bridgeReply;await socket.close();return result}catch{await socket.close();throw error}
     }

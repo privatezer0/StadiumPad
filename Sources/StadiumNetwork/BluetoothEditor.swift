@@ -35,7 +35,7 @@ private func bluetoothError(_ message:String)->NSError {NSError(domain:"PedalBri
     public func centralManager(_ central:CBCentralManager,didDiscover peripheral:CBPeripheral,advertisementData:[String:Any],rssi RSSI:NSNumber) {
         peripherals[peripheral.identifier]=peripheral;lastSeen[peripheral.identifier]=Date()
         let name=advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name ?? "PedalBridge"
-        if !helpers.contains(where:{$0.id==peripheral.identifier}) {helpers.append(.init(id:peripheral.identifier,name:name))}
+        if let index=helpers.firstIndex(where:{$0.id==peripheral.identifier}) {helpers[index].name=name}else{helpers.append(.init(id:peripheral.identifier,name:name))}
     }
     public func information(_ id:UUID)async throws->BluetoothHelperInfo {
         if central==nil {search()}

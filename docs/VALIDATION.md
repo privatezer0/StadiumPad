@@ -949,3 +949,17 @@ private rollback storage. Android17 mirror APKs match the signed build exactly
 stale16 inventory entries corrected. Unrelated installers preserved. These are
 owner development packages, not a claim of full beta readiness or notarized Mac
 qualification. Private IPAs/build outputs are excluded from GitHub.
+
+## Pi appliance setup candidate — November 30
+
+Pi helper preferences add a display name, Wi-Fi country selection and optional
+first-time Ethernet SSH username/password setup. The latter is available only
+on a blank appliance; existing owner accounts remain protected. iOS and Android
+forward the same fixed typed fields. Discovery updates a renamed helper's label
+while preserving its saved connection identity. Mac helper behavior is unchanged.
+
+Validation: 119 Swift tests, iOS Release compilation and compilation of all
+Android Java sources passed. The owner installations and release outputs were
+not replaced. Actual tablet layout, Bluetooth first-boot/name/reconnect and the
+new settings on physical Pi hardware remain unqualified. No preset or global
+pedal settings were written during these checks.
