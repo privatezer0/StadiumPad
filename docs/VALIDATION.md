@@ -966,3 +966,42 @@ pedal settings were written during these checks.
 Mac follow-up: the shared preferences and networking sources also passed the
 Mac Catalyst Release build for arm64 and x86_64. This is a build check, not a
 new installed release or physical Pi setup qualification.
+
+## Fresh-image Pro Bluetooth recovery — Apple69, November 30
+
+After the owner independently flashed the same appliance image, the helper's
+new per-install identity differed from the previous card's. Wired read-only
+settings reported both pedals online over USB. The owner reported failures in
+both Pro apps; QCPad still had its pre-fix58 client and StadiumPad had68. This
+identifies a changed saved-connection environment, not proof that identity
+explains every earlier first-boot/USB error.
+
+StadiumPad now uses the same corrected Bluetooth lifecycle as QCPad: completed
+metadata timeouts cannot abort newer attempts, nonmatching saved-identity lookup
+does not disconnect shared metadata links, and cancellation stops pending opens
+before they can outlive their socket. It can retrieve a remembered connected
+peripheral after relaunch, and clears stale chooser errors during a new choice.
+All USB/Wi-Fi/Full/Hybrid editing and resource bundles remain present.
+
+Tests: new standalone real-Hub/real-WireSocket lifecycle harness passes three
+races against a CoreBluetooth test double; all119 Swift tests pass. Signed full
+iPad69 identity/resource/signature validation and update-identity comparison
+with68 pass. Installed69 on the Pro only, without uninstall/data reset. Actual
+Pro trace opens the editor channel without the earlier teardown; owner confirms
+StadiumPad works. QCPad's separately validated FULL Pro60 update also works after
+selecting the current Pi entry. Android was reported working again; no Android
+update or further reset was made. A16 remains on its working60 installation.
+
+The Pi service, configuration, image and both pedals' presets/settings were not
+changed during this investigation. A fresh flash is a new installation and may
+need a one-time helper selection; it is distinct from an ordinary reboot. Another
+fresh flash across all devices is still a pending owner test. No new hardware
+edit/write qualification, Mac installation or TestFlight submission is claimed.
+
+Follow-up: the retained pre-fix StadiumPad source fails the new lifecycle harness
+with a Bluetooth timeout; the corrected source passes. Catalyst Release builds
+for arm64 and x86_64 also pass. No Mac app was installed. Owner development IPA69
+was packaged from the validated Pro app and copied/read-back verified in both
+Latest Version folders. Previous68 copies remain in private rollback storage.
+The owner is preparing another independent flash; both Pro apps retain opt-in
+stage tracing for that test, with no helper restart or app relaunch during it.

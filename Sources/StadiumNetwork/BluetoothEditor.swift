@@ -1,3 +1,4 @@
+// Shared with QCPad (MIT); see ACKNOWLEDGEMENTS.md and LICENSE.
 import Foundation
 import CoreBluetooth
 import Combine
@@ -19,67 +20,119 @@ private func bluetoothError(_ message:String)->NSError {NSError(domain:"PedalBri
     private static let info=CBUUID(string:"8DFB7001-24EA-4C52-B28C-684E04572AD1")
     @Published public private(set) var helpers:[BluetoothHelper]=[]
     @Published public private(set) var message="Find nearby PedalBridge"
+    private var diagnosticEvents:[[String:Any]]=[]
+    private var diagnosticPeers:[UUID:Int]=[:]
+    // Explicit troubleshooting launch only. Never records names, addresses,
+    // identities, tokens, payloads or pedal data, and never changes a connection.
+    private func trace(_ event:String,_ peer:CBPeripheral?=nil) {
+        guard CommandLine.arguments.contains("--bluetooth-diagnostics") else{return}
+        var row:[String:Any]=["time":Date().timeIntervalSince1970,"event":event]
+        if let peer {
+            if diagnosticPeers[peer.identifier]==nil{diagnosticPeers[peer.identifier]=diagnosticPeers.count+1}
+            row["peer"]=diagnosticPeers[peer.identifier];row["state"]=peer.state.rawValue
+        }
+        diagnosticEvents.append(row);diagnosticEvents=Array(diagnosticEvents.suffix(120))
+        do {
+            let folder=FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0].appendingPathComponent("BluetoothDiagnostics")
+            try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+            try JSONSerialization.data(withJSONObject:diagnosticEvents,options:.prettyPrinted).write(to:folder.appendingPathComponent("events.json"),options:.atomic)
+        }catch{}
+    }
     private var central:CBCentralManager!
     private var scanning=false
+    private var connectedIDs:Set<UUID>=[]
     private var lastSeen:[UUID:Date]=[:]
     private var peripherals:[UUID:CBPeripheral]=[:],details:[UUID:BluetoothHelperInfo]=[:]
+    private var informationAttempts:[UUID:UUID]=[:]
     private var connecting:[UUID:[CheckedContinuation<BluetoothHelperInfo,Error>]]=[:]
     private var opening:[UUID:[(UUID,UInt16,CheckedContinuation<BluetoothEditorStream,Error>)]]=[:]
     private var multiplexers:[UUID:BluetoothMultiplexer]=[:]
     public func search() {scanning=true;if central==nil {central=CBCentralManager(delegate:self,queue:.main)}else{centralManagerDidUpdateState(central)}}
     public func stopSearch(){scanning=false;central?.stopScan()}
     public func centralManagerDidUpdateState(_ central:CBCentralManager) {
-        if central.state == .poweredOn {message="Choose a nearby PedalBridge";if scanning {central.scanForPeripherals(withServices:[Self.service],options:[CBCentralManagerScanOptionAllowDuplicatesKey:true])}}
+        trace("central.state.\(central.state.rawValue)")
+        if central.state == .poweredOn {message="Choose a nearby PedalBridge";if scanning {
+            for p in central.retrieveConnectedPeripherals(withServices:[Self.service]) {
+                peripherals[p.identifier]=p;lastSeen[p.identifier]=Date()
+                if !helpers.contains(where:{$0.id==p.identifier}){helpers.append(.init(id:p.identifier,name:p.name ?? "PedalBridge"))}
+            }
+            central.scanForPeripherals(withServices:[Self.service],options:[CBCentralManagerScanOptionAllowDuplicatesKey:true])}}
         else {message=central.state == .unauthorized ? "Allow Bluetooth access in Settings.":"Turn on Bluetooth to find PedalBridge.";for p in peripherals.values {fail(p,error:bluetoothError(message))}}
     }
     public func centralManager(_ central:CBCentralManager,didDiscover peripheral:CBPeripheral,advertisementData:[String:Any],rssi RSSI:NSNumber) {
+        if peripherals[peripheral.identifier]==nil{trace("discovered",peripheral)}
         peripherals[peripheral.identifier]=peripheral;lastSeen[peripheral.identifier]=Date()
         let name=advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name ?? "PedalBridge"
         if let index=helpers.firstIndex(where:{$0.id==peripheral.identifier}) {helpers[index].name=name}else{helpers.append(.init(id:peripheral.identifier,name:name))}
     }
     public func information(_ id:UUID)async throws->BluetoothHelperInfo {
+        trace("information.request")
         if central==nil {search()}
         guard central.state == .poweredOn else{throw bluetoothError(message)}
         if peripherals[id]==nil,let p=central.retrievePeripherals(withIdentifiers:[id]).first {peripherals[id]=p}
         guard let p=peripherals[id] else{throw bluetoothError("PedalBridge is not nearby. Refresh the helper list.")}
-        if p.state == .connected,let value=details[id] {return value}
+        trace("information.peer",p)
+        if p.state == .connected,let value=details[id] {trace("information.cached",p);return value}
         return try await withCheckedThrowingContinuation {continuation in
             let first=connecting[id]==nil;connecting[id,default:[]].append(continuation)
-            if first {p.delegate=self;if p.state == .connected {p.discoverServices([Self.service])}else{central.connect(p)}
-                Task {try? await Task.sleep(nanoseconds:12_000_000_000);if self.connecting[id] != nil {self.fail(p,error:bluetoothError("Bluetooth connection timed out."));self.central.cancelPeripheralConnection(p)}}}
+            if first {let attempt=UUID();informationAttempts[id]=attempt;p.delegate=self;if p.state == .connected {p.discoverServices([Self.service])}else{central.connect(p)}
+                Task {try? await Task.sleep(nanoseconds:12_000_000_000);if self.informationAttempts[id]==attempt,self.connecting[id] != nil {self.trace("information.timeout",p);self.fail(p,error:bluetoothError("Bluetooth connection timed out."));self.central.cancelPeripheralConnection(p)}}}
         }
     }
-    public func centralManager(_ central:CBCentralManager,didConnect peripheral:CBPeripheral){peripheral.delegate=self;peripheral.discoverServices([Self.service])}
+    public func centralManager(_ central:CBCentralManager,didConnect peripheral:CBPeripheral){trace("connected",peripheral);connectedIDs.insert(peripheral.identifier);peripheral.delegate=self;peripheral.discoverServices([Self.service])}
     public func centralManager(_ central:CBCentralManager,didFailToConnect peripheral:CBPeripheral,error:Error?){fail(peripheral,error:error ?? bluetoothError("Could not connect to PedalBridge."))}
-    public func centralManager(_ central:CBCentralManager,didDisconnectPeripheral peripheral:CBPeripheral,error:Error?){details[peripheral.identifier]=nil;multiplexers.removeValue(forKey:peripheral.identifier)?.close();fail(peripheral,error:error ?? bluetoothError("Bluetooth disconnected. Reconnect before editing."))}
+    public func centralManager(_ central:CBCentralManager,didDisconnectPeripheral peripheral:CBPeripheral,error:Error?){connectedIDs.remove(peripheral.identifier);details[peripheral.identifier]=nil;multiplexers.removeValue(forKey:peripheral.identifier)?.close();fail(peripheral,error:error ?? bluetoothError("Bluetooth disconnected. Reconnect before editing."))}
     private func fail(_ p:CBPeripheral,error:Error) {
+        trace("failed.\((error as NSError).domain).\((error as NSError).code)",p)
+        informationAttempts[p.identifier]=nil
         connecting.removeValue(forKey:p.identifier)?.forEach{$0.resume(throwing:error)}
         opening.removeValue(forKey:p.identifier)?.forEach{$0.2.resume(throwing:error)}
     }
     public func peripheral(_ peripheral:CBPeripheral,didDiscoverServices error:Error?) {
+        trace("services.received",peripheral)
         guard error==nil,let service=peripheral.services?.first(where:{$0.uuid==Self.service}) else{fail(peripheral,error:error ?? bluetoothError("PedalBridge service unavailable."));return}
         peripheral.discoverCharacteristics([Self.info],for:service)
     }
     public func peripheral(_ peripheral:CBPeripheral,didDiscoverCharacteristicsFor service:CBService,error:Error?) {
+        trace("characteristics.received",peripheral)
         guard error==nil,let c=service.characteristics?.first(where:{$0.uuid==Self.info}) else{fail(peripheral,error:error ?? bluetoothError("PedalBridge information unavailable."));return};peripheral.readValue(for:c)
     }
     public func peripheral(_ peripheral:CBPeripheral,didUpdateValueFor characteristic:CBCharacteristic,error:Error?) {
         guard characteristic.uuid==Self.info else{return}
+        trace("information.received",peripheral)
         do {if let error {throw error};guard let data=characteristic.value else{throw bluetoothError("Missing Bluetooth information.")}
             let info=try JSONDecoder().decode(BluetoothHelperInfo.self,from:data)
             guard info.protocol==2,info.psm>0,info.pin.range(of:"^[a-f0-9]{64}$",options:.regularExpression) != nil else{throw bluetoothError("Unsupported PedalBridge Bluetooth service.")}
+            trace("information.validated",peripheral)
             details[peripheral.identifier]=info
-            if let index=helpers.firstIndex(where:{$0.id==peripheral.identifier}) {helpers[index].name=info.name}
+            if let index=helpers.firstIndex(where:{$0.id==peripheral.identifier}) {helpers[index].name=info.name+" · "+String(info.pin.prefix(4))}
+            informationAttempts[peripheral.identifier]=nil
             connecting.removeValue(forKey:peripheral.identifier)?.forEach{$0.resume(returning:info)}
         }catch{fail(peripheral,error:error)}
     }
     private func resolve(_ requested:UUID,pin:String)async throws->UUID {
+        try Task.checkCancellation()
         if let value=details.first(where:{$0.value.pin==pin && peripherals[$0.key]?.state == .connected}) {return value.key}
-        let started=Date();search()
+        // Metadata links are shared by discovery and selection. A resolver for
+        // another identity must never disconnect a peer it does not own.
+        let started=Date();search();var triedRemembered=false;var inspected=Set<UUID>()
         for _ in 0..<24 {
-            for helper in helpers where (lastSeen[helper.id] ?? .distantPast)>=started {
+            try Task.checkCancellation()
+            // CoreBluetooth can retain a peripheral across app relaunch without
+            // emitting another advertisement. Verify the saved identity first;
+            // discovery still handles a changed peripheral identifier.
+            if !triedRemembered,central.state == .poweredOn {
+                triedRemembered=true
+                if peripherals[requested] != nil || !central.retrievePeripherals(withIdentifiers:[requested]).isEmpty {
+                    if let info=try? await information(requested),info.pin==pin {stopSearch();return requested}
+                    try Task.checkCancellation()
+                    inspected.insert(requested)
+                }
+            }
+            for helper in helpers where !inspected.contains(helper.id) && (lastSeen[helper.id] ?? .distantPast)>=started {
                 if let info=try? await information(helper.id),info.pin==pin {stopSearch();return helper.id}
-                if multiplexers[helper.id]==nil,let p=peripherals[helper.id]{central.cancelPeripheralConnection(p)}
+                try Task.checkCancellation()
+                inspected.insert(helper.id)
             }
             try await Task.sleep(nanoseconds:250_000_000)
         }
@@ -87,11 +140,13 @@ private func bluetoothError(_ message:String)->NSError {NSError(domain:"PedalBri
     }
     func open(_ requested:UUID,psm:UInt16,pin:String)async throws->BluetoothEditorStream {
         let id=try await resolve(requested,pin:pin)
+        try Task.checkCancellation()
         if let old=multiplexers[id],old.closed,let p=peripherals[id] {
             multiplexers[id]=nil;details[id]=nil;central.cancelPeripheralConnection(p)
             for _ in 0..<30 {if p.state == .disconnected{break};try? await Task.sleep(nanoseconds:100_000_000)}
         }
         let information=try await information(id)
+        try Task.checkCancellation()
         let effectivePSM=information.psm
         if let mux=multiplexers[id],!mux.closed {return mux.open()}
         guard let p=peripherals[id] else{throw bluetoothError("PedalBridge disconnected.")}
@@ -102,6 +157,7 @@ private func bluetoothError(_ message:String)->NSError {NSError(domain:"PedalBri
         }
     }
     public func peripheral(_ peripheral:CBPeripheral,didOpen channel:CBL2CAPChannel?,error:Error?) {
+        trace(error==nil ? "channel.opened":"channel.failed",peripheral)
         let id=peripheral.identifier
         guard let requests=opening[id],!requests.isEmpty else{channel?.inputStream.close();channel?.outputStream.close();return}
         opening[id]=nil

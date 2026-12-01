@@ -435,7 +435,7 @@ struct StadiumView:View {
                 Text(bluetoothHelpers.message).font(.caption)
                 ScrollView {VStack(alignment:.leading,spacing:8){ForEach(bluetoothHelpers.helpers){helper in
                     Button {Task {choosingHelper=true;defer{choosingHelper=false}
-                        do {monitor.stop();let pair=try await PedalBridgeConnection.automaticBluetooth(helper.id);try bridgeSettings.configure(pair);monitor.connect(host:pair.host,route:connectionRoute,bridgePair:pair);showConnection=false}
+                        do {monitor.errorText=nil;monitor.stop();let pair=try await PedalBridgeConnection.automaticBluetooth(helper.id);try bridgeSettings.configure(pair);monitor.connect(host:pair.host,route:connectionRoute,bridgePair:pair);showConnection=false}
                         catch{monitor.errorText=error.localizedDescription}
                     }} label:{Label(helper.name,systemImage:"antenna.radiowaves.left.and.right").frame(maxWidth:.infinity,alignment:.leading)}.buttonStyle(.bordered).disabled(choosingHelper)
                 }}}.frame(maxHeight:190).task{bluetoothHelpers.search()}.onDisappear{bluetoothHelpers.stopSearch()}

@@ -41,6 +41,8 @@ actor WireSocket {
     }
     let connection:NWConnection?;private let bluetoothPair:PedalBridgePair?;private var bluetoothStream:BluetoothEditorStream?;let channel:Int;let trace:TraceRecorder?;let queue=DispatchQueue(label:"stadium.wire",qos:.userInitiated)
     var decoder=FrameDecoder()
+    private var closed=false
+    private var bluetoothOpening:(UUID,Task<BluetoothEditorStream,Error>)?
     private var pending=Data()
     private let bridgeRequest:[String:Any]?
     private(set) var bridgeReply:[String:Any]=[:]
@@ -74,8 +76,15 @@ actor WireSocket {
         return "Network"
     }
     func start()async throws {
+        guard !closed else{throw ProtocolError.closed}
         if let pair=bluetoothPair,let id=UUID(uuidString:pair.host) {
-            bluetoothStream=try await BluetoothEditorHub.shared.open(id,psm:pair.port,pin:pair.pin)
+            try Task.checkCancellation()
+            let key=UUID(),opening=Task{try await BluetoothEditorHub.shared.open(id,psm:pair.port,pin:pair.pin)}
+            bluetoothOpening=(key,opening)
+            defer{if bluetoothOpening?.0==key{bluetoothOpening=nil}}
+            let stream=try await withTaskCancellationHandler(operation:{try await opening.value},onCancel:{opening.cancel()})
+            guard !closed else{await stream.close();throw ProtocolError.closed}
+            bluetoothStream=stream
             try await authenticate();return
         }
         guard let c=connection else{throw ProtocolError.closed};let gate=Gate<Void>()
@@ -118,7 +127,7 @@ actor WireSocket {
             }
         };throw ProtocolError.invalid("PedalBridge reply is too large.")
     }
-    func close()async {connection?.cancel();await bluetoothStream?.close();bluetoothStream=nil}
+    func close()async {closed=true;bluetoothOpening?.1.cancel();connection?.cancel();await bluetoothStream?.close();bluetoothStream=nil}
     func send(_ data:Data,record:Bool=true)async throws {
         if let bluetoothStream {try await bluetoothStream.send(data);if record {trace?.record(channel:channel,direction:"sent",data:data)};return}
         guard let c=connection else{throw ProtocolError.closed};let gate=Gate<Void>()
