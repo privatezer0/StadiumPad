@@ -963,3 +963,6 @@ Android Java sources passed. The owner installations and release outputs were
 not replaced. Actual tablet layout, Bluetooth first-boot/name/reconnect and the
 new settings on physical Pi hardware remain unqualified. No preset or global
 pedal settings were written during these checks.
+Mac follow-up: the shared preferences and networking sources also passed the
+Mac Catalyst Release build for arm64 and x86_64. This is a build check, not a
+new installed release or physical Pi setup qualification.
