@@ -1005,3 +1005,13 @@ was packaged from the validated Pro app and copied/read-back verified in both
 Latest Version folders. Previous68 copies remain in private rollback storage.
 The owner is preparing another independent flash; both Pro apps retain opt-in
 stage tracing for that test, with no helper restart or app relaunch during it.
+
+## Subsequent independent fresh flash: owner acceptance — November 30
+
+Following the Pro69 update, the owner independently flashed the same Pi image
+again and explicitly confirmed all three test tablets discovered it, connected,
+and loaded live grids and controls. The agent made no card/helper/client changes
+during this walkthrough. Fresh-flash discovery/connection is therefore no longer
+pending for these devices. This is an owner-observed connection/UI acceptance,
+not additional edit/write/transport or first-time setup coverage. No further
+build, install, helper restart, preset change or public release was performed.
