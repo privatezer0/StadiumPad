@@ -54,10 +54,10 @@ struct SceneBoard:View {
                     ForEach(0..<8,id:\.self) {index in
                         let scene=state.snapshots.first{$0.id==index}
                         let defined=scene?.defined==true
-                        let active=state.activeSnapshot==index
+                        let active=monitor.displayedScene==index
                         let color=PerformanceColors.color(scene?.color ?? 0,fallback:index)
                         Button {
-                            if defined {Task {await monitor.activate(index,expectedID:state.presetID,expectedSnapshot:state.activeSnapshot)}}
+                            if defined {monitor.requestScene(index,expectedID:state.presetID,expectedSnapshot:state.activeSnapshot)}
                             else if let id=state.presetID {createIndex=index;createPreset=id;createSource=state.activeSnapshot;showCreate=true}
                         } label:{
                             VStack(alignment:.leading,spacing:8) {
@@ -65,11 +65,11 @@ struct SceneBoard:View {
                                 Spacer(minLength:2)
                                 Text(defined ? scene?.name ?? "Scene \(index+1)":"Create Scene \(index+1)").font(.system(size:geometry.size.width>=650 ? 23:20,weight:.semibold)).lineLimit(2).minimumScaleFactor(0.7)
                                 Spacer(minLength:2)
-                                Text(active ? "ACTIVE":defined ? "TAP TO SELECT":"COPY CURRENT SCENE").font(.system(size:10,weight:.semibold)).tracking(1)
+                                Text(active ? (monitor.pendingScene==index ? "SELECTED":"ACTIVE"):defined ? "TAP TO SELECT":"COPY CURRENT SCENE").font(.system(size:10,weight:.semibold)).tracking(1)
                             }.padding(16).frame(maxWidth:.infinity,alignment:.leading).frame(height:height).foregroundStyle(defined ? color:color.opacity(0.6))
                                 .background(LinearGradient(colors:[color.opacity(active ? 0.33:0.12),Color(white:0.055)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:14))
                                 .overlay(RoundedRectangle(cornerRadius:14).stroke(active ? color:color.opacity(0.32),lineWidth:active ? 3:1))
-                        }.buttonStyle(.plain).disabled(monitor.busy || !monitor.connected).accessibilityLabel("Scene \(index+1), \(scene?.name ?? "empty"), \(active ? "active":"")")
+                        }.buttonStyle(.plain).accessibilityIdentifier("scene-tile-\(index+1)").accessibilityValue(active ? (monitor.pendingScene==index ? "selected":"active"):"inactive").disabled(defined ? !monitor.canSelectScene:monitor.busy || !monitor.connected).accessibilityLabel("Scene \(index+1), \(scene?.name ?? "empty"), \(active ? "active":"")")
                     }
                 }
             }.padding(16).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top)
@@ -152,3 +152,16 @@ struct TunerBoard:View {
         }.padding(24).frame(maxWidth:.infinity,maxHeight:.infinity)
     }
 }
+
+#if DEBUG
+struct SceneResponsivenessHarness:View {
+    @EnvironmentObject var monitor:StadiumMonitor
+    var body:some View {
+        VStack {
+            if let state=monitor.snapshot {SceneBoard(state:state)}
+            Text("Sent: \(monitor.debugSceneSent.map{String($0+1)}.joined(separator:",")); confirmed: \((monitor.snapshot?.activeSnapshot ?? 0)+1)").accessibilityIdentifier("scene-harness-state")
+            Text(monitor.errorText ?? "").accessibilityIdentifier("scene-harness-error")
+        }.onAppear{monitor.prepareSceneHarness()}
+    }
+}
+#endif

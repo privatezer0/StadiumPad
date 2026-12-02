@@ -1,3 +1,47 @@
+## 2026-12-01 — iPad scene responsiveness, delivered 1.2.2 (70)
+
+Owner reported immediate pedal changes but delayed iPad Pro scene feedback;
+repeated taps then congested recall. Owner explicitly directed immediate action
+with checks in the background. The new scene-only performance recall sends once
+before network confirmation, with local connection/defined-scene validation,
+post-send native preset/scene checks and no uncertain replay. Scene creation,
+preset save and destructive tone edits retain the guarded editor path. Previous
+confirmed live bytes are retained locally off the command path; no saved preset
+content is downloaded or overwritten for a performance scene recall. This is not
+an atomic conditional recall against simultaneous external preset changes.
+
+Current-session checks:
+- 126 Swift protocol/network tests pass, including six scene-intent race cases
+  and rejection of a foreign connection context before any socket operation.
+- Loopback integration discovery: 111 cases, 99 passed and 12 existing optional
+  cases skipped. All four new performance-scene cases execute and pass: no
+  preflight/content download, empty-scene rejection, preset-change stop, and
+  unconfirmed command sent exactly once. Existing guarded edit suites pass.
+- Three actual UIKit/XCTest scene-board tests pass on the iPad Pro simulator:
+  immediate selected feedback and enabled controls during a four-second injected
+  recall, duplicate taps produce one send, rapid different taps retain only the
+  latest destination (including return to original), and synthetic failure clears
+  the queued scene and restores confirmed presentation. Screenshot inspected.
+  Debug-only fixture uses the actual monitor and board without a pedal connection
+  or synthetic preset backup writes. These are UI/race tests, not measured radio
+  or acoustic latency and not physical iPad/pedal qualification.
+
+Delivery: signed optimized full Release 1.2.2 (70) built successfully; current
+resources, signature, profile and original com.privatezero.stadiumremote update
+identity passed validate_apple_bundle.py. Installed in place on the owner's iPad
+Pro and launched normally; independent installed-app inventory reports 1.2.2.
+No debug fixture or diagnostic launch flags used on the physical iPad. No pedal
+scene/tone/save commands were sent by the agent for hardware testing. Owner's
+actual radio/acoustic timing and rapid tapping remain awaiting owner feedback.
+A16, Android, Mac, helper/Pi services, firmware and studio audio were not changed.
+
+Both permanent Latest Version installer mirrors passed complete SHA-256 readback;
+affected inventories/checksum sidecars updated and build69 retained privately
+before retiring only its superseded mirror copies. Current IPA:
+StadiumPad-iPad-1.2.2-build70-development.ipa, SHA256
+f89beced23c8c5fd218d91e1a5a420e5ff5a8d284fe0db959281bc7966fee324.
+Private build/test/install receipts are under work/Scene70, excluded from Git.
+
 ## Additional native Mac USB Matrix/EQ qualification — November28,2026
 
 Using a fourth newly allocated spare and the unique USB Stadium MIDI endpoint,

@@ -68,6 +68,13 @@ import StadiumNetwork
     @Published var status="Connect to your Stadium to view its current preset."
     @Published var snapshot:DeviceSnapshot?
     // Presentation only. Native transaction contexts always use snapshot.
+    @Published private(set) var pendingScene:Int?
+    @Published private(set) var sceneSwitching=false
+    private var sceneIntents=SceneIntentBuffer()
+    private var sceneTask:Task<Void,Never>?
+    private var sceneConfirmed:Int?
+    var displayedScene:Int {pendingScene ?? snapshot?.activeSnapshot ?? 0}
+    var canSelectScene:Bool {connected && (!busy || sceneSwitching)}
     @Published private(set) var pendingPreset:PresetSlot?
     @Published private(set) var pendingBlockOrder:[SignalBlock]?
     @Published var connected=false
@@ -197,6 +204,7 @@ import StadiumNetwork
                     if busy || !matrixPresentations.isEmpty {continue}
                     let state=try await current.snapshot(product:state.product)
                     guard generation==token,!Task.isCancelled else{return}
+                    if sceneSwitching {continue}
                     snapshot=state
                     if refreshTask==nil,let focus=pendingFocus,state.blocks.contains(where:{$0.path-1==focus.path && $0.position==focus.position}) {focusedPresetID=state.presetID;focusedBlock=focus;rememberExternalSelection(focus,in:state);pendingFocus=nil}
                     report()
@@ -254,6 +262,7 @@ import StadiumNetwork
                     let revision=liveRevision
                     let state=try await current.snapshot(product:snapshot?.product)
                     guard generation==token,!Task.isCancelled else{return}
+                    if sceneSwitching {continue}
                     snapshot=state
                     if revision==liveRevision,let focus=pendingFocus {
                         if state.blocks.contains(where:{$0.path-1==focus.path && $0.position==focus.position}) {focusedPresetID=state.presetID;focusedBlock=focus;rememberExternalSelection(focus,in:state)}
@@ -322,6 +331,7 @@ import StadiumNetwork
         guard token==generation else{throw CancellationError()};return state
     }
     func stop(reason:String="requested") {
+        sceneTask?.cancel();sceneTask=nil;sceneIntents.clear();pendingScene=nil;sceneConfirmed=nil;sceneSwitching=false
         parameterIntents.clear();parameterEditing=false;pendingPreset=nil;pendingBlockOrder=nil
         lastStopReason=reason
         hybridDiscovery.stop();matrixLeaseTask?.cancel();matrixLeaseTask=nil
@@ -433,12 +443,94 @@ import StadiumNetwork
             return state.blocks.first{$0.path-1==context.path && $0.position==context.position && $0.slot==context.slot}
         } catch {if generation==token {errorText=error.localizedDescription;lastAction=nil;stop(reason:"unconfirmed edit")};return nil}
     }
+    #if DEBUG
+    var debugSceneRecall:((Int)async throws->Void)?
+    var debugSceneRead:(()async throws->DeviceSnapshot)?
+    @Published var debugSceneSent:[Int]=[]
+    private var debugConfirmedScene=0
+    func prepareSceneHarness() {
+        let scenes=(0..<8).map {Value.object(["si__":.int(Int64($0)),"name":.string("Scene \($0+1)"),"vald":.bool(true)])}
+        snapshot=DeviceSnapshot(product:.null,editBuffer:.object(["cg__":.object(["entt":.object(["snps":.array(scenes)])])]),preset:.object(["cid_":.int(11),"name":.string("Scene responsiveness test")]),activeSnapshot:0)
+        session=StadiumSession();connected=true
+        debugSceneRecall={ [weak self] target in
+            guard let self else{throw CancellationError()};self.debugSceneSent.append(target)
+            try await Task.sleep(for:.seconds(4))
+            if ProcessInfo.processInfo.arguments.contains("--scene-harness-fail") {throw ProtocolError.invalid("Synthetic scene rejection")}
+            self.debugConfirmedScene=target
+        }
+        debugSceneRead={ [weak self] in
+            guard let self,var state=self.snapshot else{throw CancellationError()}
+            state.activeSnapshot=self.debugConfirmedScene;return state
+        }
+    }
+    #endif
+    private func recallScene(_ target:Int,current:StadiumSession,context:DeviceSnapshot)async throws {
+        #if DEBUG
+        if let debugSceneRecall {try await debugSceneRecall(target);return}
+        #endif
+        try await current.selectPerformanceSnapshot(target,from:context)
+    }
+    private func readSceneState(_ current:StadiumSession)async throws->DeviceSnapshot {
+        #if DEBUG
+        if let debugSceneRead {return try await debugSceneRead()}
+        #endif
+        return try await current.snapshot()
+    }
+    // Synchronous presentation at the tap, independent of transport/readback.
+    func requestScene(_ index:Int,expectedID:Int?=nil,expectedSnapshot:Int?=nil) {
+        guard canSelectScene,let current=session,let state=snapshot,let id=state.presetID,
+              state.snapshots.contains(where:{$0.id==index && $0.defined}) else{return}
+        guard (expectedID==nil || expectedID==id),sceneSwitching || expectedSnapshot==nil || expectedSnapshot==state.activeSnapshot else {
+            errorText="The preset or scene changed. Reopen Scenes.";return
+        }
+        let requested=sceneIntents.request(index,confirmed:sceneConfirmed ?? state.activeSnapshot)
+        pendingScene=sceneIntents.selected ?? (sceneSwitching ? sceneConfirmed:nil)
+        guard requested else{return}
+        guard !sceneSwitching else{return}
+        sceneSwitching=true;sceneConfirmed=state.activeSnapshot;busy=true;errorText=nil
+        let token=generation
+        // Scene recall never saves preset content. Preserve the last confirmed
+        // live bytes off the command path; all destructive edits keep full backups.
+        if !state.rawEditBuffer.isEmpty {Task {
+            do {try await backups.retain(contentID:state.preset["rcid"].integer ?? id,name:state.presetName+" (live)",data:state.rawEditBuffer)}
+            catch {if generation==token {errorText="The local scene recovery copy could not be retained: \(error.localizedDescription)"}}
+        }}
+        sceneTask=Task {
+            var confirmed=state.activeSnapshot,context=state
+            defer {if generation==token {sceneIntents.clear();pendingScene=nil;sceneConfirmed=nil;sceneSwitching=false;busy=false;sceneTask=nil}}
+            do {
+                while generation==token {
+                    try Task.checkCancellation()
+                    if let target=sceneIntents.take(confirmed:confirmed) {
+                        try await recallScene(target,current:current,context:context)
+                        guard generation==token else{return}
+                        confirmed=target;sceneConfirmed=target;sceneIntents.confirm(target)
+                        // Keep the selected tile lit while the complete native
+                        // state refreshes. Never put a predicted scene in snapshot.
+                        pendingScene=sceneIntents.selected ?? confirmed
+                        continue
+                    }
+                    let after=try await readSceneState(current)
+                    guard generation==token else{return}
+                    guard after.presetID==id else{throw ProtocolError.invalid("The preset changed. Pending scenes were cleared.")}
+                    snapshot=after;context=after;confirmed=after.activeSnapshot;sceneConfirmed=confirmed
+                    if sceneIntents.selected==nil {
+                        lastAction="Scene \(confirmed+1) · \(after.snapshots.first{$0.id==confirmed}?.name ?? "")";report();return
+                    }
+                }
+            } catch {
+                guard generation==token else{return}
+                sceneIntents.clear();pendingScene=nil;sceneSwitching=false;lastAction=nil
+                // A sent recall is uncertain, never replay it or queued taps.
+                // Restore presentation only from a fresh native read.
+                if let fresh=try? await readSceneState(current),generation==token {snapshot=fresh}
+                if generation==token {errorText=error.localizedDescription}
+            }
+        }
+    }
     func activate(_ index:Int,expectedID:Int?=nil,expectedSnapshot:Int?=nil)async {
-        guard !busy,connected,let current=session,let state=snapshot,let id=state.presetID else{return}
-        guard (expectedID==nil || expectedID==id),(expectedSnapshot==nil || expectedSnapshot==state.activeSnapshot) else{errorText="The preset or snapshot changed. Reopen the snapshot selector.";return}
-        busy=true;defer{busy=false};let token=generation
-        do {let after=try await current.activateSnapshot(index,expectedID:id,expectedSnapshot:state.activeSnapshot,backups:backups);guard generation==token else{return};snapshot=after;lastAction="Snapshot \(index+1) · \(after.snapshots.first{$0.id==index}?.name ?? "")";report()}
-        catch {if generation==token {errorText=error.localizedDescription}}
+        requestScene(index,expectedID:expectedID,expectedSnapshot:expectedSnapshot)
+        await sceneTask?.value
     }
     func setTuner(_ enabled:Bool)async {
         // Navigation must not silently drop tuner entry/exit while another editor

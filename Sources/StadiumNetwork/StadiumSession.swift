@@ -330,6 +330,28 @@ public actor StadiumSession {
         let id=nextID;nextID = nextID==Int32.max ? 1:nextID+1
         try await socket.send(Frame(payload:try command.message(id:id).encode()).encode())
     }
+    /// Performance recall: send once from the confirmed connection/preset context,
+    /// then verify asynchronously. No preset save, content download or preflight
+    /// round trips. Unlike destructive editor operations this does not overwrite
+    /// saved content. The caller retains the prior confirmed live buffer locally.
+    public func selectPerformanceSnapshot(_ index:Int,from state:DeviceSnapshot)async throws {
+        await acquire();defer{release()};try Task.checkCancellation()
+        guard state.origin==connectionID,let preset=state.presetID,
+              state.snapshots.contains(where:{$0.id==index && $0.defined}) else {
+            throw ProtocolError.invalid("The scene or connection changed. Reopen Scenes.")
+        }
+        try await sendOnly(.snapshot(index))
+        for _ in 0..<12 {
+            try Task.checkCancellation()
+            let identity=try await readBatchUnlocked([.activePreset,.activeSnapshot])
+            guard state.origin==connectionID,identity[0]["val_"].integer==preset else {
+                throw ProtocolError.invalid("The preset changed during scene selection. No further scene was sent.")
+            }
+            if identity[1].integer==index {return}
+            try await Task.sleep(for:.milliseconds(50))
+        }
+        throw ProtocolError.invalid("Scene selection was not confirmed. No retry was sent.")
+    }
     public func activateSnapshot(_ index:Int,expectedID:Int,expectedSnapshot:Int,backups:PresetBackupStore)async throws->DeviceSnapshot {
         await acquire();defer{release()};try Task.checkCancellation()
         let before=try await snapshotUnlocked()

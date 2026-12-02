@@ -11,7 +11,7 @@ import UIKit
         Group {
             if ProcessInfo.processInfo.arguments.contains("--desktop-preview") {StadiumView(preview:true)}else {
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--model-controls-harness") {ModelControlsHarness()}else if ProcessInfo.processInfo.arguments.contains("--optimistic-controls-harness") {OptimisticControlsHarness()}else if ProcessInfo.processInfo.arguments.contains("--preset-folder-harness") {PresetFolderHarness()}else if ProcessInfo.processInfo.arguments.contains("--matrix-scroll-harness") {MatrixScrollHarness()}else{StadiumView()}
+            if ProcessInfo.processInfo.arguments.contains("--scene-responsiveness-harness") {SceneResponsivenessHarness()}else if ProcessInfo.processInfo.arguments.contains("--model-controls-harness") {ModelControlsHarness()}else if ProcessInfo.processInfo.arguments.contains("--optimistic-controls-harness") {OptimisticControlsHarness()}else if ProcessInfo.processInfo.arguments.contains("--preset-folder-harness") {PresetFolderHarness()}else if ProcessInfo.processInfo.arguments.contains("--matrix-scroll-harness") {MatrixScrollHarness()}else{StadiumView()}
             #else
             StadiumView()
             #endif
@@ -413,8 +413,8 @@ struct StadiumView:View {
             Button {stepPreset(-1)} label:{Image(systemName:"chevron.left").frame(width:24,height:34)}.disabled(!canStep(-1)).accessibilityLabel("Previous preset")
             Button {stepPreset(1)} label:{Image(systemName:"chevron.right").frame(width:24,height:34)}.disabled(!canStep(1)).accessibilityLabel("Next preset")
             Menu {
-                ForEach(monitor.snapshot?.snapshots ?? []) {choice in Button {Task {await monitor.activate(choice.id,expectedID:displayed?.presetID,expectedSnapshot:displayed?.activeSnapshot)}} label:{Label(choice.name,systemImage:choice.id==monitor.snapshot?.activeSnapshot ? "checkmark.circle.fill":"circle")}.disabled(!choice.defined || monitor.busy || !monitor.connected)}
-            } label:{HStack(spacing:5) {Image(systemName:"square.stack");Text("\((monitor.snapshot?.activeSnapshot ?? 0)+1) · \(monitor.snapshot?.snapshots.first{$0.id==monitor.snapshot?.activeSnapshot}?.name ?? "Snapshot")").lineLimit(1);Image(systemName:"chevron.down").font(.caption2)}.font(.callout).padding(.horizontal,8).frame(maxWidth:180).frame(height:34).background(.black.opacity(0.35),in:RoundedRectangle(cornerRadius:5))}.accessibilityLabel("Select snapshot")
+                ForEach(monitor.snapshot?.snapshots ?? []) {choice in Button {monitor.requestScene(choice.id,expectedID:displayed?.presetID,expectedSnapshot:displayed?.activeSnapshot)} label:{Label(choice.name,systemImage:choice.id==monitor.displayedScene ? "checkmark.circle.fill":"circle")}.disabled(!choice.defined || !monitor.canSelectScene)}
+            } label:{HStack(spacing:5) {Image(systemName:"square.stack");Text("\(monitor.displayedScene+1) · \(monitor.snapshot?.snapshots.first{$0.id==monitor.displayedScene}?.name ?? "Snapshot")").lineLimit(1);Image(systemName:"chevron.down").font(.caption2)}.font(.callout).padding(.horizontal,8).frame(maxWidth:180).frame(height:34).background(.black.opacity(0.35),in:RoundedRectangle(cornerRadius:5))}.accessibilityLabel("Select snapshot")
             Button {prepareCopy()} label:{Image(systemName:"doc.on.doc").frame(width:32,height:34)}.accessibilityLabel("Save Copy").disabled(!monitor.connected || monitor.busy)
         }
     }

@@ -1,3 +1,29 @@
+## Scene performance path — December 1, 2026
+
+Owner explicitly requested immediate scene feedback/recall and background checks
+on iPad Pro after reporting prompt pedal response but delayed iPad feedback and
+repeat-tap congestion. SceneBoard/header now call synchronous requestScene; the
+presentation-only pendingScene never changes DeviceSnapshot or editing contexts.
+SceneIntentBuffer retains one in-flight command and only the latest unsent target,
+including a return to the original scene while a different scene is in flight.
+
+selectPerformanceSnapshot is recall-only: validate local connection origin and
+configured scene, send once, then batch-read native preset/scene identity. It does
+not perform the editor's saved-content download or fresh-state/backup preflight.
+The owner's performance direction intentionally moves these network checks after
+recall; this is not an atomic device-side conditional write, so a simultaneous
+external preset change cannot be ruled out before send. A detected mismatch stops
+queued recalls. Never reuse this API for scene creation or destructive editing.
+The old guarded activateSnapshot API remains available for editing qualification.
+Previously confirmed live bytes are retained off the command path. No saved preset
+is overwritten by this scene path. Full state refresh follows the final choice;
+failed readback clears unsent intents, reads fresh state if possible and never
+retries a sent command. Disconnect/background cancellation invalidates the run.
+
+Debug-only native UI tests inject a four-second recall and a synthetic failure
+into the actual monitor/SceneBoard without connecting to a pedal or writing fake
+preset backups. These are UI/race checks, not transport or acoustic measurements.
+
 ## Bounded USB EQ investigation and restoration — November 28, 2026
 
 Additional spare-only probes did not qualify USB Global EQ persistence. Retaining

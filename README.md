@@ -1,3 +1,18 @@
+## Immediate scene selection — iPad 1.2.2 (70)
+
+Scene tiles and the header selector show your choice at the tap and stay usable
+while the pedal confirms it. Repeated taps on the same scene do not resend it;
+when several different scenes are tapped during a switch, only the latest unsent
+destination remains. A selected tile becomes active after native confirmation.
+
+Performance scene recall sends once from the current connection and confirmed
+preset context, without first downloading the preset or running the full editor
+backup/read sequence. Native preset/scene confirmation follows in the background;
+the complete editor state refreshes after the burst. The previous confirmed live
+buffer is retained locally in the background. Scene recall does not save a preset.
+Preset saves, scene creation and tone edits retain their existing transaction guards.
+Failure or disconnection clears unsent scenes and never replays an uncertain recall.
+
 ## Apple update validation
 
 Generate/build the full target with your signing team, then run

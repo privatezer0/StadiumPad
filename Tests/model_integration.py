@@ -39,7 +39,10 @@ class ModelPeer(Peer):
     elif address=='/LoadPresetWithCID':
      self.active=values[1];self.model=self.stored[self.active];self.dirty=False;reply='/status';args=[cid,0,1]
     elif address=='/activateSnapshot':
-     assert values[2]==0 and values[1] in [0,1];self.snapshot_index=values[1];continue
+     assert values[2]==0 and values[1] in [0,1]
+     if self.mode!='scene-no-confirm':self.snapshot_index=values[1]
+     if self.mode=='scene-preset-change':self.active=12
+     continue
     else:raise AssertionError(address)
     c.sendall(frame(osc(reply,args)))
   except (EOFError,OSError):pass
