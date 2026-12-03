@@ -314,6 +314,10 @@ import StadiumNetwork
         let state=try await session.setMatrixGuitar(output:output,midi:midi,expected:expected,channel:channel,send:send)
         guard generation==token else{throw CancellationError()};return state
     }
+    func matrixConsoleLive(_ base:MatrixConsoleState)async throws->MatrixConsoleState {
+        guard connected,let session else{throw ProtocolError.closed}
+        return try await session.matrixConsoleLive(base)
+    }
     func readMatrixConsole()async throws->MatrixConsoleState {
         guard connected,let session else{throw ProtocolError.closed};let token=generation
         let state=try await session.matrixConsole();guard generation==token else{throw CancellationError()};return state

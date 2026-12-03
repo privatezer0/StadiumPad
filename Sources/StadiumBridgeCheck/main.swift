@@ -7,6 +7,24 @@ import StadiumNetwork
 @main struct Check {
  static func main()async {
   do {
+   if CommandLine.arguments.count==3,CommandLine.arguments[1]=="--matrix-stream-loopback" {
+    let pair=try PedalBridgePair(link:String(contentsOfFile:CommandLine.arguments[2],encoding:.utf8))
+    guard pair.host=="127.0.0.1" else{throw ProtocolError.invalid("Synthetic Matrix stream check is loopback-only.")}
+    let bridge=try await PedalBridgeConnection.open(pair)
+    let lease=try await bridge.matrixSession(identity:bridge.deviceID)
+    do {
+     let stream=try await bridge.openMatrixControl(identity:bridge.deviceID)
+     for value in [20,40,80] {try await stream.send(MatrixConsoleCommand(output:3,source:5,field:.level,value:value),channel:5)}
+     // Let the synthetic helper consume the burst before closing the window.
+     try await Task.sleep(for:.milliseconds(50));await stream.close()
+     try await Task.sleep(for:.milliseconds(50))
+     let reopened=try await bridge.openMatrixControl(identity:bridge.deviceID)
+     try await reopened.send(MatrixConsoleCommand(output:3,source:5,field:.pan,value:64),channel:5)
+     try await Task.sleep(for:.milliseconds(50));await reopened.close();await lease.close()
+     print("PASS Matrix stream burst and close/reopen")
+    }catch{await lease.close();throw error}
+    return
+   }
    guard CommandLine.arguments.count==2 else{throw ProtocolError.invalid("Pass a private PedalBridge pairing-link file.")}
    let pair=try PedalBridgePair(link:String(contentsOfFile:CommandLine.arguments[1],encoding:.utf8))
    let bridge=try await PedalBridgeConnection.open(pair),session=StadiumSession()

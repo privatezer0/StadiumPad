@@ -1,3 +1,12 @@
+## Owner Matrix performance override — 2026-12-02
+
+For the visible Matrix mixer, establish device identity/MIDI routing once, keep
+its control stream open, and send MIDI immediately without per-message state
+reads or readback waits. Close on dismissal; live subscription feedback is
+independent. This supersedes earlier per-gesture Matrix transaction requirements.
+Retain typed command bounds, connection invalidation and no uncertain replay.
+Preset/tone/save operations keep their existing guards.
+
 # StadiumPad contributor rules
 
 Read README.md and README_AI.md before changing code. Keep protocol, transaction

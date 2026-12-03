@@ -1,3 +1,22 @@
+## Immediate Matrix MIDI — iPad 1.2.3 (71), December 2, 2026
+
+The Matrix window reads its opening state/MIDI routes once, opens a persistent
+PedalBridge `matrix-control` stream and sends fader/pan/toggle commands immediately.
+It does not run `setMatrixConsole`'s editor transaction or poll the full mixer
+between gestures. Subscription events update labels independently from sending;
+only the newest unsent value for a continuous control is retained. Closing the
+window closes the stream and the Pi MIDI port; reopening establishes a fresh
+route. Disconnect/failure clears unsent work without replay. Panel navigation
+and Clear Solos use the same window stream. Reopen after changing MIDI routing.
+Requires the PedalBridge 1.0.1 helper extension; older client requests remain
+compatible. QCPad, scene recall and preset editing transactions are unchanged.
+
+Verified here: 126 Swift tests, 111 protocol loopbacks (12 existing optional skips),
+314 helper tests (one Windows-native skip), signed full iPad Release build/update
+identity/resources and an actual Swift-to-TLS-helper synthetic burst with window
+close/reopen. Physical Pi installation and audible latency require separate actual
+connection evidence; no pedal MIDI changes were sent by these synthetic checks.
+
 ## 2026-12-01 — iPad scene responsiveness, delivered 1.2.2 (70)
 
 Owner reported immediate pedal changes but delayed iPad Pro scene feedback;

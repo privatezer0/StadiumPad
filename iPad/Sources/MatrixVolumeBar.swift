@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import StadiumProtocol
+import StadiumNetwork
 
 /// USB-only entry; keep taps available to explain a disabled mixer.
 struct MatrixVolumeBar:View {
@@ -49,6 +50,9 @@ struct MatrixVolumeBar:View {
     private var writer:Task<Void,Never>?
     private var token=UUID(),revision=0
     private var blocked=false
+    private var control:PedalBridgeMatrixControl?
+    private var controlWatch:Task<Void,Never>?
+    private var panelChannel:Int?
     #if DEBUG
     var gestureWorkPending:Bool {writer != nil || sending || !gestures.isEmpty}
     #endif
@@ -65,60 +69,73 @@ struct MatrixVolumeBar:View {
         #endif
     }
     func observe(_ monitor:StadiumMonitor)async {
-        let epoch=UUID();token=epoch;ready=false;blocked=false;state=nil;gestures.reset();deviceID=nil;channels=[]
-        guard monitor.connected,let product=monitor.snapshot?.product,let id=FileCompanion.deviceID(product) else{message="Connect to Stadium to read the mixer.";report();return}
+        stop()
+        let epoch=UUID();token=epoch;ready=false;blocked=false;state=nil;deviceID=nil;channels=[]
+        guard monitor.connected,let product=monitor.snapshot?.product,let id=FileCompanion.deviceID(product) else{message="Connect to Stadium to read the mixer.";return}
         deviceID=id
+        defer {if token==epoch {stop()}}
         while !Task.isCancelled,token==epoch {
-            usb.refresh()
-            if !sending {
-                let stamp=revision
-                do {
+            do {
+                if state==nil || blocked {
+                    if blocked {try await Task.sleep(for:.milliseconds(100));continue}
+                    usb.refresh()
                     let next=try await monitor.readMatrixConsole(),midi=try await monitor.matrixChannels()
+                    let screenChannel=try await monitor.matrixPanelChannel()
                     guard !Task.isCancelled,token==epoch else{return}
-                    if stamp==revision,!sending {
-                        if monitor.connectionRoute == .usb,monitor.connectionInterface=="USB/Ethernet",usb.online,!usb.bound(to:id) {try usb.bind(to:id)}
-                        if let before=state {for output in 1...3 {for row in next.strips(output) {for field in [MatrixField.level,.pan] where row.raw[field.rawValue] != before.strip(output:output,source:row.id)?.raw[field.rawValue] {gestures.externalChange("\(output):\(row.id):\(field.rawValue)")}}}}
-                        state=next;channels=midi;ready=(monitor.connectionRoute.usesHelper ? monitor.bridgeMatrixAvailable:usb.bound(to:id)) && next.linked==0 && !blocked
-                        if next.linked != 0 {message="Outputs are linked. Unlink them on Stadium before editing independent mixes."}
-                        else if monitor.connectionRoute.usesHelper {message=monitor.bridgeMatrixAvailable ? "PedalBridge USB Matrix mixer":"Connect Stadium to PedalBridge by USB to control the mixer."}
-                        else if !usb.online {message="Connect Stadium directly to this iPad by USB-C to control the mixer."}
-                        else if !usb.bound(to:id) {message="Confirm this USB Stadium to enable mixer controls."}
-                        else if next.linked != 0 {message="Outputs are linked. Unlink them on Stadium before editing independent mixes."}
-                        else if !blocked {message="USB Matrix mixer"}
-                    }
-                }catch {guard token==epoch else{return};ready=false;message=error.localizedDescription}
-            }
-            report()
-            try? await Task.sleep(for:.milliseconds(300))
+                    if monitor.connectionRoute.usesHelper {
+                        guard let bridge=monitor.bridgeConnection else {try await Task.sleep(for:.milliseconds(200));continue}
+                        let stream=try await bridge.openMatrixControl(identity:id)
+                        guard !Task.isCancelled,token==epoch else{await stream.close();return}
+                        control=stream
+                        controlWatch=Task {do {try await stream.waitForDisconnect()}catch {}
+                            guard self.token==epoch,!Task.isCancelled else{return}
+                            self.ready=false;self.blocked=true;self.gestures.reset();self.message="Matrix connection closed. Reopen the mixer to reconnect."
+                        }
+                    }else if monitor.connectionRoute == .usb,monitor.connectionInterface=="USB/Ethernet",usb.online,!usb.bound(to:id) {try usb.bind(to:id)}
+                    state=next;channels=midi;panelChannel=screenChannel
+                    ready=next.linked==0 && (monitor.connectionRoute.usesHelper ? control != nil:usb.bound(to:id))
+                    message=next.linked != 0 ? "Unlink outputs on Stadium to edit independent mixes.":monitor.connectionRoute.usesHelper ? "PedalBridge USB Matrix mixer":"USB Matrix mixer"
+                }else if let before=state {
+                    // Live feedback never blocks sending or triggers a full mixer read.
+                    let next=try await monitor.matrixConsoleLive(before)
+                    guard !Task.isCancelled,token==epoch else{return}
+                    for output in 1...3 {for row in next.strips(output) {for field in [MatrixField.level,.pan] where row.raw[field.rawValue] != before.strip(output:output,source:row.id)?.raw[field.rawValue] {gestures.externalChange("\(output):\(row.id):\(field.rawValue)")}}}
+                    state=next
+                }
+            }catch {guard token==epoch else{return};ready=false;blocked=true;message=error.localizedDescription}
+            report();try? await Task.sleep(for:.milliseconds(100))
         }
-        if token==epoch {ready=false;gestures.reset()}
     }
     func bind() {do{guard let deviceID else{throw ProtocolError.closed};try usb.bind(to:deviceID);retry()}catch{message=error.localizedDescription}}
-    func retry(){blocked=false;revision+=1}
+    func retry(){blocked=false;state=nil;revision+=1;controlWatch?.cancel();controlWatch=nil;let old=control;control=nil;Task{await old?.close()}}
     func dropPending(){gestures.cancelPending()}
     func clearSolos(output:Int,monitor:StadiumMonitor){
-        lastRequested=["output":output,"field":"clearSolos"];report()
-        guard writer==nil,!sending,(monitor.connectionRoute.usesHelper ? monitor.bridgeMatrixAvailable:usb.online),monitor.connected,let id=deviceID else{return}
-        gestures.reset();revision+=1;ready=false
-        let epoch=token,connection=monitor.connectionID
+        guard ready,writer==nil,!sending,channels.count==3,let id=deviceID else{return}
+        let epoch=token,stream=control,channel=channels[output-1]
         writer=Task {
-            sending=true
-            defer{sending=false;writer=nil;report()}
+            sending=true;defer{if token==epoch {sending=false;writer=nil}}
             do {
-                let before=try await monitor.readMatrixConsole(),actualChannels=try await monitor.matrixChannels()
-                let command=try MatrixClearSolosCommand(output:output),channel=actualChannels[output-1]
-                let after=try await monitor.clearMatrixSolos(command,expected:before,channel:channel) {
-                    let bridge=try await MainActor.run {guard self.token==epoch,monitor.connected,monitor.connectionID==connection else{throw CancellationError()};return monitor.bridgeConnection}
-                    if let bridge {try await bridge.clearSolos(command,channel:channel,identity:id)}else{try await MainActor.run {
-                        guard self.token==epoch,monitor.connected,monitor.connectionID==connection else{throw CancellationError()}
-                        try self.usb.clearSolos(command,channel:channel,networkIdentity:id)
-                    }}
-                }
-                guard token==epoch else{return};state=after;channels=actualChannels;blocked=false;ready=monitor.connectionRoute.usesHelper ? monitor.bridgeMatrixAvailable:usb.bound(to:id);message="Solos cleared";lastRequested=["output":output,"field":"clearSolos"]
+                if let stream {try await stream.clearSolos(output:output,channel:channel)}
+                else {try usb.clearSolos(MatrixClearSolosCommand(output:output),channel:channel,networkIdentity:id)}
             }catch {guard token==epoch else{return};ready=false;blocked=true;message=error.localizedDescription}
         }
     }
-    func stop(){token=UUID();gestures.reset();ready=false}
+    func navigate(output:Int,closing:Bool,monitor:StadiumMonitor)async throws->Bool {
+        guard ready,monitor.connected,let id=deviceID,let channel=panelChannel else{return false}
+        let epoch=token,connection=monitor.connectionID
+        for step in try MatrixPanelCommand(output:output,closing:closing).outputs {
+            guard epoch==token,monitor.connected,monitor.connectionID==connection else{throw CancellationError()}
+            if let control {try await control.navigate(output:step,channel:channel)}
+            else {try usb.navigate(output:step,channel:channel,networkIdentity:id)}
+            try await Task.sleep(for:.milliseconds(120))
+        }
+        return true
+    }
+    func stop(){
+        token=UUID();gestures.reset();ready=false;sending=false;writer?.cancel();writer=nil
+        controlWatch?.cancel();controlWatch=nil
+        let old=control;control=nil;Task{await old?.close()}
+    }
     func send(_ command:MatrixConsoleCommand,monitor:StadiumMonitor) {
         lastRequested=["output":command.output,"source":command.source,"field":command.field.rawValue,"value":command.value];report()
         guard ready,(monitor.connectionRoute.usesHelper ? monitor.bridgeMatrixAvailable:usb.online),channels.count==3 else{return}
@@ -135,17 +152,17 @@ struct MatrixVolumeBar:View {
                 let channel=channels[command.output-1]
                 do {
                     let started=Date()
-                    let after=try await monitor.setMatrixConsole(command,expected:before,channel:channel) {
-                        let bridge=try await MainActor.run {guard self.token==epoch,monitor.connected,monitor.connectionID==connection else{throw CancellationError()};return monitor.bridgeConnection}
-                        if let bridge {try await bridge.send(command,channel:channel,identity:id)}else{try await MainActor.run {
-                            guard self.token==epoch,monitor.connected,monitor.connectionID==connection else{throw CancellationError()}
-                            try self.usb.send(command,channel:channel,networkIdentity:id)
-                        }}
-                    }
-                    guard token==epoch else{break};lastTransactionMilliseconds=Date().timeIntervalSince(started)*1000;state=after;gestures.confirmed(ticket)
+                    guard monitor.connected,monitor.connectionID==connection,token==epoch,
+                          before.linked==0,before.strip(output:command.output,source:command.source)?.enabled==true else{throw ProtocolError.closed}
+                    if let control {try await control.send(command,channel:channel)}
+                    else {try usb.send(command,channel:channel,networkIdentity:id)}
+                    guard token==epoch else{break}
+                    lastTransactionMilliseconds=Date().timeIntervalSince(started)*1000
+                    // This releases the unsent queue; it does not claim pedal readback.
+                    gestures.confirmed(ticket)
                 }catch {guard token==epoch else{break};gestures.reset();ready=false;blocked=true;message=error.localizedDescription}
             }
-            sending=false;writer=nil;report()
+            if token==epoch {sending=false;writer=nil;report()}
         }
     }
 }
@@ -233,27 +250,7 @@ struct MatrixMixerView:View {
         }catch {monitor.errorText=error.localizedDescription;return false}
     }
     @MainActor private func navigateOutput(_ requested:Int,closing:Bool)async throws->Bool {
-        presence.refresh()
-        guard (monitor.connectionRoute.usesHelper ? monitor.bridgeMatrixAvailable:presence.online),monitor.connected else{return false}
-        let connection=monitor.connectionID
-        guard let product=monitor.snapshot?.product,let id=FileCompanion.deviceID(product) else{throw ProtocolError.closed}
-        if monitor.connectionRoute == .usb,monitor.connectionInterface=="USB/Ethernet",!presence.bound(to:id) {try presence.bind(to:id)}
-        let target:Int
-        if closing {
-            let current=try await monitor.readMatrixConsole()
-            guard let attached=current.property["val_"]["atto"].integer,(1...3).contains(attached) else{throw ProtocolError.invalid("The pedal's selected output is unavailable.")}
-            target=attached
-        }else{target=requested}
-        let channel=try await monitor.matrixPanelChannel()
-        guard monitor.connected,connection==monitor.connectionID else{throw CancellationError()}
-        try await monitor.navigateMatrixPanel(MatrixPanelCommand(output:target,closing:closing),channel:channel) {step in
-            let bridge=try await MainActor.run {guard monitor.connected,monitor.connectionID==connection else{throw CancellationError()};return monitor.bridgeConnection}
-            if let bridge {try await bridge.navigate(output:step,channel:channel,identity:id)}else{try await MainActor.run {
-                guard monitor.connected,monitor.connectionID==connection else{throw CancellationError()}
-                try presence.navigate(output:step,channel:channel,networkIdentity:id)
-            }}
-        }
-        return true
+        try await model.navigate(output:requested,closing:closing,monitor:monitor)
     }
     private func closeMixer(){Task{_ = await closeMixerAndPedal()}}
     @MainActor private func closeMixerAndPedal()async->Bool {

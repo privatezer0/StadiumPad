@@ -42,6 +42,11 @@ public final class PedalBridgeConnection:@unchecked Sendable {
         let socket=WireSocket(host:pair.host,port:pair.port,trace:nil,bridgePair:pair,bridgeRequest:request("matrix-session"))
         do {try await socket.start();return PedalBridgeMatrixSession(socket:socket)}catch{await socket.close();throw error}
     }
+    public func openMatrixControl(identity:String)async throws->PedalBridgeMatrixControl {
+        guard matrixAvailable,identity==deviceID else{throw ProtocolError.invalid("Matrix requires the connected USB Stadium.")}
+        let socket=WireSocket(host:pair.host,port:pair.port,trace:nil,bridgePair:pair,bridgeRequest:request("matrix-control"))
+        do {try await socket.start();return PedalBridgeMatrixControl(socket:socket)}catch{await socket.close();throw error}
+    }
     private func matrix(_ command:[String:Any],identity:String)async throws {
         guard matrixAvailable,identity==deviceID else{throw ProtocolError.invalid("PedalBridge needs this Stadium connected by USB for Matrix control.")}
         var request=request("matrix");request["command"]=command
@@ -59,5 +64,26 @@ public actor PedalBridgeMatrixSession {
     public func close()async {await socket.close()}
     public func waitForDisconnect()async throws {
         while true {let data=try await socket.receive(maximum:1,timeout:12);guard data==Data([0]) else{throw ProtocolError.closed}}
+    }
+}
+
+/// A mixer-window lifetime stream. No reply/readback round trip per MIDI gesture.
+public actor PedalBridgeMatrixControl {
+    private let socket:WireSocket
+    private var closed=false
+    fileprivate init(socket:WireSocket){self.socket=socket}
+    public func close()async {closed=true;await socket.close()}
+    private func write(_ command:[String:Any])async throws {
+        guard !closed else{throw ProtocolError.closed}
+        var data=try JSONSerialization.data(withJSONObject:command);data.append(10)
+        try await socket.send(data)
+    }
+    public func send(_ command:MatrixConsoleCommand,channel:Int)async throws {
+        try await write(["kind":"strip","output":command.output,"source":command.source,"field":command.field.rawValue,"value":command.value,"channel":channel])
+    }
+    public func clearSolos(output:Int,channel:Int)async throws {try await write(["kind":"clearSolos","output":output,"channel":channel])}
+    public func navigate(output:Int,channel:Int)async throws {try await write(["kind":"panel","output":output,"channel":channel])}
+    public func waitForDisconnect()async throws {
+        while !closed {let data=try await socket.receive(maximum:1,timeout:12);guard data==Data([0]) else{throw ProtocolError.closed}}
     }
 }

@@ -779,6 +779,14 @@ extension StadiumSession {
         for key in consoleLive.keys.sorted() {property=consoleLive[key]!.applying(to:property)}
         return property
     }
+    /// Apply subscription events to the opening snapshot without network reads.
+    public func matrixConsoleLive(_ base:MatrixConsoleState)throws->MatrixConsoleState {
+        guard commands != nil,base.origin==connectionID else{throw ProtocolError.closed}
+        var property=base.property
+        for output in matrixLive.keys.sorted() {property=try matrixLive[output]!.applying(to:property)}
+        for key in consoleLive.keys.sorted() {property=consoleLive[key]!.applying(to:property)}
+        return try MatrixConsoleState(property:property,origin:connectionID)
+    }
     public func matrixGuitarLevels()async throws->MatrixGuitarLevels {
         await acquire();defer{release()};return try MatrixGuitarLevels(value:await matrixMixerUnlocked(),origin:connectionID)
     }
