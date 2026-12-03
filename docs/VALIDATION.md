@@ -1,3 +1,23 @@
+## Matrix 71 installed on Pro; Pi helper updated — December 2, 2026
+
+Signed full Release 1.2.3 (71) installed in place on the iPad Pro through the
+existing USB pairing, using Installation Proxy after CoreDevice's old Wi-Fi
+tunnel stayed stuck connecting. Independent installed-app metadata reports
+1.2.3/71 and the established bundle identifier. No uninstall/settings reset.
+Both Latest Version copies passed complete SHA-256 readbacks; prior 70 is retained
+privately outside the share. No A16/Android/Mac app install or TestFlight upload.
+
+Actual Pi updated from the validated 0.5.4 runtime stamp to helper 1.0.1. Only
+three helper source files changed; private pairing and configuration hashes
+compare equal before/after. Both pedals remain available and Matrix USB MIDI is
+reported available. The task-only SSH account was removed; helper reports the
+original blank SSH setup available again. The dedicated Ethernet DHCP service
+was repaired and left running as previously requested. No pedal MIDI/audio/tone
+commands were sent during deployment. An existing tablet retained its exclusive
+lease, so the separate read-only stream-open probe did not displace it.
+Physical volume-response timing remains for the owner to judge on the installed
+build; installation/software checks are not an acoustic latency measurement.
+
 ## Immediate Matrix MIDI — iPad 1.2.3 (71), December 2, 2026
 
 The Matrix window reads its opening state/MIDI routes once, opens a persistent
@@ -12,7 +32,7 @@ Requires the PedalBridge 1.0.1 helper extension; older client requests remain
 compatible. QCPad, scene recall and preset editing transactions are unchanged.
 
 Verified here: 126 Swift tests, 111 protocol loopbacks (12 existing optional skips),
-314 helper tests (one Windows-native skip), signed full iPad Release build/update
+315 helper tests (one Windows-native skip), signed full iPad Release build/update
 identity/resources and an actual Swift-to-TLS-helper synthetic burst with window
 close/reopen. Physical Pi installation and audible latency require separate actual
 connection evidence; no pedal MIDI changes were sent by these synthetic checks.

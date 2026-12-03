@@ -12,7 +12,7 @@ Requires the PedalBridge 1.0.1 helper extension; older client requests remain
 compatible. QCPad, scene recall and preset editing transactions are unchanged.
 
 Verified here: 126 Swift tests, 111 protocol loopbacks (12 existing optional skips),
-314 helper tests (one Windows-native skip), signed full iPad Release build/update
+315 helper tests (one Windows-native skip), signed full iPad Release build/update
 identity/resources and an actual Swift-to-TLS-helper synthetic burst with window
 close/reopen. Physical Pi installation and audible latency require separate actual
 connection evidence; no pedal MIDI changes were sent by these synthetic checks.
